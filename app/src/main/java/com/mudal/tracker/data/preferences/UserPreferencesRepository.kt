@@ -198,10 +198,7 @@ open class UserPreferencesRepository(
         // Home screen section order / visibility (#770) — see HomeSectionLayout
         val HOME_SECTIONS = stringPreferencesKey("home_sections")
 
-        // Profile & Onboarding
-        val USER_NAME = stringPreferencesKey("user_name")
-        val PROFILE_IMAGE_URI = stringPreferencesKey("profile_image_uri")
-        val PROFILE_BACKGROUND_COLOR = intPreferencesKey("profile_background_color")
+        // Onboarding
         val HAS_COMPLETED_ONBOARDING = booleanPreferencesKey("has_completed_onboarding")
         val MAIN_ACCOUNT_KEY = stringPreferencesKey("main_account_key")
         // True once the user explicitly picks a currency in the Settings selector.
@@ -253,10 +250,6 @@ open class UserPreferencesRepository(
                 coverStyle = preferences[PreferencesKeys.COVER_STYLE]?.let {
                     try { CoverStyle.valueOf(it) } catch (_: Exception) { CoverStyle.MUDAL }
                 } ?: CoverStyle.MUDAL,
-                userName = preferences[PreferencesKeys.USER_NAME] ?: "User",
-                profileImageUri = preferences[PreferencesKeys.PROFILE_IMAGE_URI]
-                    ?: if (preferences[PreferencesKeys.HAS_COMPLETED_ONBOARDING] == true) "avatar://0" else null,
-                profileBackgroundColor = preferences[PreferencesKeys.PROFILE_BACKGROUND_COLOR] ?: 0,
                 hasCompletedOnboarding = preferences[PreferencesKeys.HAS_COMPLETED_ONBOARDING] ?: false,
                 mainAccountKey = preferences[PreferencesKeys.MAIN_ACCOUNT_KEY]
             )
@@ -981,29 +974,7 @@ open class UserPreferencesRepository(
         }
     }
 
-    // Profile & Onboarding
-    suspend fun updateUserName(name: String) {
-        context.dataStore.edit { preferences ->
-            preferences[PreferencesKeys.USER_NAME] = name
-        }
-    }
-
-    suspend fun updateProfileImageUri(uri: String?) {
-        context.dataStore.edit { preferences ->
-            if (uri == null) {
-                preferences.remove(PreferencesKeys.PROFILE_IMAGE_URI)
-            } else {
-                preferences[PreferencesKeys.PROFILE_IMAGE_URI] = uri
-            }
-        }
-    }
-
-    suspend fun updateProfileBackgroundColor(color: Int) {
-        context.dataStore.edit { preferences ->
-            preferences[PreferencesKeys.PROFILE_BACKGROUND_COLOR] = color
-        }
-    }
-
+    // Onboarding
     suspend fun updateHasCompletedOnboarding(completed: Boolean) {
         context.dataStore.edit { preferences ->
             preferences[PreferencesKeys.HAS_COMPLETED_ONBOARDING] = completed
@@ -1087,9 +1058,6 @@ data class UserPreferences(
     val navBarStyle: NavBarStyle = NavBarStyle.FLOATING,
     val hiddenNavTabs: Set<String> = emptySet(),
     val coverStyle: CoverStyle = CoverStyle.MUDAL,
-    val userName: String = "User",
-    val profileImageUri: String? = null,
-    val profileBackgroundColor: Int = 0,
     val hasCompletedOnboarding: Boolean = false,
     val mainAccountKey: String? = null,
     val selectedProfileId: Long? = null,

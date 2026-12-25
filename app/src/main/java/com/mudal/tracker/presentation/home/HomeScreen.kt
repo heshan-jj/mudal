@@ -107,7 +107,6 @@ import com.mudal.tracker.ui.components.ProfileFilterDropdown
 import com.mudal.tracker.ui.components.profileFilterIcon
 import com.mudal.tracker.ui.components.CoverGradientBanner
 import com.mudal.tracker.ui.components.CustomTitleTopAppBar
-import com.mudal.tracker.ui.components.GreetingCard
 import com.mudal.tracker.ui.effects.overScrollVertical
 import com.mudal.tracker.ui.effects.rememberOverscrollFlingBehavior
 import com.mudal.tracker.ui.theme.*
@@ -340,13 +339,9 @@ fun HomeScreen(
                     PassbookHomeHeaderSkeleton()
                 } else {
                     PassbookHomeHeader(
-                        userName = uiState.userName,
-                        profileImageUri = uiState.profileImageUri,
-                        profileBackgroundColor = uiState.profileBackgroundColor,
                         profiles = uiState.profiles,
                         selectedProfileId = uiState.selectedProfileId,
                         onProfileSelected = { viewModel.updateSelectedProfile(it) },
-                        onAvatarClick = onNavigateToSettings,
                         onMenuClick = { showMenuSheet = true },
                         cycleEnd = currentCycleWindow.second,
                         totalBalance = uiState.totalBalance,

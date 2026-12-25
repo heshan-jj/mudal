@@ -36,10 +36,7 @@ class ThemeViewModel @Inject constructor(
                 navBarStyle = preferences.navBarStyle,
                 hiddenNavTabs = preferences.hiddenNavTabs,
                 coverStyle = preferences.coverStyle,
-                hasCompletedOnboarding = preferences.hasCompletedOnboarding,
-                userName = preferences.userName,
-                profileImageUri = preferences.profileImageUri,
-                profileBackgroundColor = preferences.profileBackgroundColor
+                hasCompletedOnboarding = preferences.hasCompletedOnboarding
             )
         }
         .stateIn(
@@ -128,8 +125,5 @@ data class ThemeUiState(
     val navBarStyle: NavBarStyle = NavBarStyle.NORMAL,
     val hiddenNavTabs: Set<String> = emptySet(),
     val coverStyle: CoverStyle = CoverStyle.MUDAL,
-    val hasCompletedOnboarding: Boolean = false,
-    val userName: String = "User",
-    val profileImageUri: String? = null,
-    val profileBackgroundColor: Int = 0
+    val hasCompletedOnboarding: Boolean = false
 )

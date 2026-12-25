@@ -67,11 +67,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
-import coil.compose.AsyncImage
 import com.mudal.tracker.R
 import com.mudal.tracker.data.database.entity.AccountBalanceEntity
 import com.mudal.tracker.data.database.entity.ProfileEntity
-import com.mudal.tracker.ui.components.AvatarHelper
 import com.mudal.tracker.ui.components.ProfileFilterDropdown
 import com.mudal.tracker.ui.components.profileFilterIcon
 import com.mudal.tracker.ui.components.spotlightTarget
@@ -107,13 +105,9 @@ internal fun formatPassbookAmount(formatted: String, isHidden: Boolean): String 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PassbookHomeHeader(
-    userName: String,
-    profileImageUri: String?,
-    profileBackgroundColor: Int,
     profiles: List<ProfileEntity>,
     selectedProfileId: Long?,
     onProfileSelected: (Long?) -> Unit,
-    onAvatarClick: () -> Unit,
     onMenuClick: () -> Unit,
     cycleEnd: LocalDate?,
     totalBalance: BigDecimal,
@@ -227,38 +221,15 @@ fun PassbookHomeHeader(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(MaterialTheme.shapes.medium)
-                        .clickable(onClick = onAvatarClick)
-                        .padding(vertical = Spacing.xs),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.smd)
-                ) {
-                    PassbookAvatar(
-                        userName = userName,
-                        profileImageUri = profileImageUri,
-                        profileBackgroundColor = profileBackgroundColor
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = greetingSubtitle,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = onHeaderMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = userName.ifBlank { "Mudal" },
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = onHeaderPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
+                Text(
+                    text = greetingSubtitle,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = onHeaderPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -713,54 +684,6 @@ fun PassbookHomeHeader(
 }
 
 @Composable
-private fun PassbookAvatar(
-    userName: String,
-    profileImageUri: String?,
-    profileBackgroundColor: Int,
-) {
-    val avatarBg = if (profileBackgroundColor != 0) Color(profileBackgroundColor) else mudal_mint
-    Box(
-        modifier = Modifier
-            .size(Dimensions.Icon.avatar)
-            .clip(CircleShape)
-            .background(avatarBg),
-        contentAlignment = Alignment.Center
-    ) {
-        val avatarResId = profileImageUri?.let { AvatarHelper.resolveAvatarDrawable(it) }
-        if (avatarResId != null) {
-            Image(
-                painter = painterResource(id = avatarResId),
-                contentDescription = userName,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
-            )
-        } else if (profileImageUri != null) {
-            AsyncImage(
-                model = profileImageUri,
-                contentDescription = userName,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
-            )
-        } else {
-            val initials = remember(userName) {
-                val parts = userName.trim().split("\\s+".toRegex()).filter { it.isNotEmpty() }
-                when {
-                    parts.size >= 2 -> "${parts.first().first()}${parts.last().first()}".uppercase()
-                    parts.size == 1 -> parts.first().take(2).uppercase()
-                    else -> "M"
-                }
-            }
-            Text(
-                text = initials,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = mudal_green_strong
-            )
-        }
-    }
-}
-
-@Composable
 private fun PassbookExpandedStat(
     label: String,
     value: String,
@@ -897,13 +820,9 @@ fun PassbookHomeHeaderSkeleton(modifier: Modifier = Modifier) {
 private fun PassbookHomeHeaderPreview() {
     MudalTheme {
         PassbookHomeHeader(
-            userName = "Heshan",
-            profileImageUri = null,
-            profileBackgroundColor = 0,
             profiles = emptyList(),
             selectedProfileId = null,
             onProfileSelected = {},
-            onAvatarClick = {},
             onMenuClick = {},
             cycleEnd = null,
             totalBalance = BigDecimal("185420.50"),

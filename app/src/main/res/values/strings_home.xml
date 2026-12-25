@@ -98,7 +98,6 @@
     <string name="greeting_good_afternoon">Good afternoon</string>
     <string name="greeting_good_evening">Good evening</string>
     <string name="greeting_good_night">Good night</string>
-    <string name="greeting_default_user_name">User</string>
     <string name="greeting_profile_filter">Profile filter</string>
     <string name="greeting_more_options">More options</string>
 

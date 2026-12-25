@@ -72,7 +72,6 @@ import java.math.BigDecimal
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BalanceCard(
-    userName: String = "User",
     totalBalance: BigDecimal,
     monthlyChange: BigDecimal,
     monthlyChangePercent: Int,

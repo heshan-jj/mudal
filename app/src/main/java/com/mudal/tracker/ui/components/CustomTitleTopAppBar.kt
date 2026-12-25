@@ -52,7 +52,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 import com.mudal.tracker.R
 import com.mudal.tracker.ui.theme.Dimensions
 import com.mudal.tracker.ui.theme.Spacing
@@ -78,9 +77,6 @@ fun CustomTitleTopAppBar(
     actionContent: @Composable () -> Unit = {},
     navigationContent: @Composable () -> Unit = {},
     extraInfoCard: @Composable () -> Unit = {},
-    userName: String = "",
-    profileImageUri: String? = null,
-    profileBackgroundColor: Int = 0,
     hazeState: HazeState = HazeState(),
     blurEffects: Boolean = LocalBlurEffects.current
 ) {
@@ -111,9 +107,6 @@ fun CustomTitleTopAppBar(
         hasBackButton = hasBackButton,
         actionContent = actionContent,
         navigationContent = navigationContent,
-        userName = userName,
-        profileImageUri = profileImageUri,
-        profileBackgroundColor = profileBackgroundColor,
         collapsedFraction = if (scrollBehaviorLarge != scrollBehaviorSmall) collapsedFraction else 1f,
         modifier = modifier,
         hazeState = hazeState,
@@ -246,9 +239,6 @@ private fun RegularTopAppBar(
     hasBackButton: Boolean = false,
     actionContent: @Composable () -> Unit = {},
     navigationContent: @Composable () -> Unit = {},
-    userName: String = "",
-    profileImageUri: String? = null,
-    profileBackgroundColor: Int = 0,
     collapsedFraction: Float,
     hazeState: HazeState,
     blurEffects: Boolean = true
@@ -305,109 +295,20 @@ private fun RegularTopAppBar(
             .windowInsetsPadding(WindowInsets.statusBars)
             .alpha(collapsedFraction)
 
-        if (isHomeScreen) {
-            // Home's "title" is an avatar next to a name — it belongs at the
-            // start, so this one stays a plain (start-aligned) app bar.
-            TopAppBar(
-                title = {
-                    HomeBarTitle(
-                        userName = userName,
-                        profileImageUri = profileImageUri,
-                        profileBackgroundColor = profileBackgroundColor,
-                    )
-                },
-                colors = barColors,
-                navigationIcon = navigationIcon,
-                actions = { actionContent() },
-                scrollBehavior = scrollBehaviorSmall,
-                windowInsets = WindowInsets(0.dp),
-                modifier = barModifier
-            )
-        } else {
-            // CenterAlignedTopAppBar centres against the *bar*, not against
-            // whatever is left over beside the navigation icon. This used to
-            // be a hand-rolled -26dp nudge applied only when the caller
-            // claimed to have no action button — so the nine screens that
-            // claimed an action button while rendering none ended up with the
-            // title visibly off to the right.
-            CenterAlignedTopAppBar(
-                title = {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleLarge,
-                        textAlign = TextAlign.Center,
-                    )
-                },
-                colors = barColors,
-                navigationIcon = navigationIcon,
-                actions = { actionContent() },
-                scrollBehavior = scrollBehaviorSmall,
-                windowInsets = WindowInsets(0.dp),
-                modifier = barModifier
-            )
-        }
-    }
-}
-
-/** Home's start-aligned title: avatar plus the user's name. */
-@Composable
-private fun HomeBarTitle(
-    userName: String,
-    profileImageUri: String?,
-    profileBackgroundColor: Int,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(start = Spacing.xs)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(Dimensions.Icon.large)
-                .clip(CircleShape)
-                .background(
-                    if (profileBackgroundColor != 0) Color(profileBackgroundColor)
-                    else MaterialTheme.colorScheme.primaryContainer
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            val avatarResId = profileImageUri?.let { AvatarHelper.resolveAvatarDrawable(it) }
-            if (avatarResId != null) {
-                Image(
-                    painter = painterResource(id = avatarResId),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
-                )
-            } else if (profileImageUri != null) {
-                AsyncImage(
-                    model = profileImageUri,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
-                )
-            } else {
-                val initials = remember(userName) {
-                    val parts = userName.trim().split("\\s+".toRegex())
-                    if (parts.size >= 2) {
-                        "${parts.first().first()}${parts.last().first()}".uppercase()
-                    } else {
-                        userName.trim().take(2).uppercase()
-                    }
-                }
+        CenterAlignedTopAppBar(
+            title = {
                 Text(
-                    text = initials,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    textAlign = TextAlign.Center,
                 )
-            }
-        }
-        Spacer(modifier = Modifier.width(Spacing.smd))
-        Text(
-            text = userName.ifBlank { "Mudal" },
-            style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Start,
+            },
+            colors = barColors,
+            navigationIcon = navigationIcon,
+            actions = { actionContent() },
+            scrollBehavior = scrollBehaviorSmall,
+            windowInsets = WindowInsets(0.dp),
+            modifier = barModifier
         )
     }
 }

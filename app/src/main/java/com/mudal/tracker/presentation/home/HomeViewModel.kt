@@ -202,7 +202,6 @@ class HomeViewModel @Inject constructor(
 
     init {
         loadUnifiedModePreferences()
-        loadUserName()
         refreshSharePrompt()
         // Mirror the "count card spend as expense" pref into UI state so the
         // "Money in motion" card can hide its Credit chip when it's on (#705).
@@ -255,18 +254,6 @@ class HomeViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(isBalanceHidden = hidden)
         // Remembered across launches, so a revealed balance stays revealed.
         viewModelScope.launch { userPreferencesRepository.setBalanceHidden(hidden) }
-    }
-
-    private fun loadUserName() {
-        userPreferencesRepository.userPreferences
-            .onEach { prefs ->
-                _uiState.value = _uiState.value.copy(
-                    userName = prefs.userName,
-                    profileImageUri = prefs.profileImageUri,
-                    profileBackgroundColor = prefs.profileBackgroundColor
-                )
-            }
-            .launchIn(viewModelScope)
     }
 
     private fun loadBaseCurrency() {
@@ -1705,9 +1692,6 @@ internal fun shouldShowProHomeCard(
     nowMillis - installedAtMillis >= java.util.concurrent.TimeUnit.DAYS.toMillis(PRO_CARD_MIN_INSTALL_DAYS)
 
 data class HomeUiState(
-    val userName: String = "User",
-    val profileImageUri: String? = null,
-    val profileBackgroundColor: Int = 0,
     val currentMonthTotal: BigDecimal = BigDecimal.ZERO,
     val currentMonthIncome: BigDecimal = BigDecimal.ZERO,
     val currentMonthExpenses: BigDecimal = BigDecimal.ZERO,
