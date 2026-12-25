@@ -1,9 +1,8 @@
-// Mudal fork: new file in Mudal, a fork of PennyWise AI (AGPL-3.0-only), 2026-10-21 - see NOTICE.
-import com.pennywiseai.parser.core.TransactionType
-import com.pennywiseai.parser.core.bank.CommercialBankParser
-import com.pennywiseai.parser.core.test.ExpectedTransaction
-import com.pennywiseai.parser.core.test.ParserTestCase
-import com.pennywiseai.parser.core.test.ParserTestUtils
+import com.mudal.parser.core.TransactionType
+import com.mudal.parser.core.bank.CommercialBankParser
+import com.mudal.parser.core.test.ExpectedTransaction
+import com.mudal.parser.core.test.ParserTestCase
+import com.mudal.parser.core.test.ParserTestUtils
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.TestFactory
 import java.math.BigDecimal

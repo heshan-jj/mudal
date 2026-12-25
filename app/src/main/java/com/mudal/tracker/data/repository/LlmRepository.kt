@@ -1,0 +1,373 @@
+package com.mudal.tracker.data.repository
+
+import android.util.Log
+import com.mudal.tracker.data.database.dao.ChatDao
+import com.mudal.tracker.data.database.entity.ChatMessage
+import com.mudal.tracker.data.database.entity.TransactionType
+import com.mudal.tracker.data.model.ChatContext
+import com.mudal.tracker.data.preferences.UserPreferencesRepository
+import com.mudal.tracker.domain.service.LlmService
+import com.mudal.shared.domain.mapping.SharedCategoryMapping
+import com.mudal.tracker.data.model.TransactionDraft
+import com.mudal.tracker.data.database.entity.TransactionEntity
+import com.mudal.tracker.data.model.TransactionFinder
+import com.mudal.tracker.data.model.PendingChatAction
+import com.mudal.tracker.data.service.MudalTools
+import com.mudal.tracker.domain.service.LlmEvent
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import com.mudal.tracker.utils.CurrencyFormatter
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.first
+import java.math.BigDecimal
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class LlmRepository @Inject constructor(
+    private val llmService: LlmService,
+    private val chatDao: ChatDao,
+    private val aiContextRepository: AiContextRepository,
+    private val userPreferencesRepository: UserPreferencesRepository,
+    private val categoryRepository: CategoryRepository,
+    private val accountBalanceRepository: AccountBalanceRepository,
+    private val transactionRepository: TransactionRepository
+) {
+
+    // A transaction the model proposed via the add_transaction tool (#170),
+    // waiting for the user's confirmation on the chat screen. Never auto-saved.
+    private val _pendingAction = MutableStateFlow<PendingChatAction?>(null)
+    val pendingAction: StateFlow<PendingChatAction?> = _pendingAction.asStateFlow()
+
+    fun clearPendingAction() { _pendingAction.value = null }
+
+    /** Adds an assistant line to the history (e.g. "Added ₹120 at Starbucks"). */
+    suspend fun appendAssistantMessage(text: String) {
+        chatDao.insertMessage(ChatMessage(message = text, isUser = false))
+    }
+
+    fun getAllMessages(): Flow<List<ChatMessage>> = chatDao.getAllMessages()
+
+    fun getAllMessagesIncludingSystem(): Flow<List<ChatMessage>> = chatDao.getAllMessagesIncludingSystem()
+
+    suspend fun sendMessage(userMessage: String): Result<String> {
+        val userChatMessage = ChatMessage(
+            message = userMessage,
+            isUser = true
+        )
+        chatDao.insertMessage(userChatMessage)
+
+        ensureConversation()
+
+        // Use synchronous collection for non-streaming path
+        val responseBuilder = StringBuilder()
+        try {
+            llmService.sendMessage(userMessage).collect { partial ->
+                responseBuilder.append(partial)
+            }
+        } catch (e: Exception) {
+            return Result.failure(e)
+        }
+
+        val response = responseBuilder.toString()
+        val aiChatMessage = ChatMessage(
+            message = response,
+            isUser = false
+        )
+        chatDao.insertMessage(aiChatMessage)
+
+        return Result.success(response)
+    }
+
+    fun sendMessageStream(userMessage: String): Flow<String> = flow {
+        val existingMessages = chatDao.getAllMessagesForContext()
+        val isNewChat = existingMessages.isEmpty()
+
+        // If new chat, add system prompt first
+        if (isNewChat) {
+            val storedPrompt = userPreferencesRepository.getSystemPrompt().first()
+            val systemPrompt = if (storedPrompt.isNullOrEmpty() || !storedPrompt.startsWith(PROMPT_MARKER)) {
+                val chatContext = aiContextRepository.getChatContext()
+                val newPrompt = buildSystemPrompt(chatContext)
+                userPreferencesRepository.updateSystemPrompt(newPrompt)
+                newPrompt
+            } else {
+                storedPrompt
+            }
+
+            val systemMessage = ChatMessage(
+                message = systemPrompt,
+                isUser = false,
+                isSystemPrompt = true
+            )
+            chatDao.insertMessage(systemMessage)
+            Log.d(TAG, "System prompt added to new chat")
+        }
+
+        // Save user message
+        val userChatMessage = ChatMessage(
+            message = userMessage,
+            isUser = true
+        )
+        Log.d(TAG, "Saving user message: ${userMessage.take(50)}...")
+        chatDao.insertMessage(userChatMessage)
+
+        // Ensure engine is initialized and conversation is active
+        ensureConversation()
+
+        val currentMessages = chatDao.getAllMessagesForContext()
+        Log.d(TAG, "=== SENDING TO LLM ===")
+        Log.d(TAG, "Total messages in context: ${currentMessages.size}")
+
+        // Stream response from Gemini.
+        // Tool calls are handed to us (never auto-run, #170): a lookup is
+        // answered from the DB, a proposed transaction becomes a confirm card.
+        val responseBuilder = StringBuilder()
+        val toolCalls = mutableListOf<LlmEvent.ToolCall>()
+
+        llmService.sendMessageEvents(userMessage)
+            .collect { event ->
+                when (event) {
+                    is LlmEvent.Text -> { responseBuilder.append(event.delta); emit(event.delta) }
+                    is LlmEvent.ToolCall -> toolCalls.add(event)
+                }
+            }
+        for (call in toolCalls) {
+            val line = handleToolCall(call, userMessage) ?: continue
+            if (responseBuilder.isNotEmpty()) { responseBuilder.append("\n"); emit("\n") }
+            responseBuilder.append(line); emit(line)
+        }
+        // A small model sometimes narrates a change instead of calling the tool.
+        // Nothing happened — say so, or the user walks away believing it did.
+        if (toolCalls.isEmpty() && CLAIMS_A_CHANGE.containsMatchIn(responseBuilder)) {
+            val note = "\n(Nothing was changed — I can only add, update or delete through a confirmation card. Try: \"change the tea to Groceries\" or \"delete the tea from today\".)"
+            responseBuilder.append(note); emit(note)
+        }
+
+        // Save the complete AI response
+        val finalResponse = responseBuilder.toString()
+        Log.d(TAG, "Saving AI response: ${finalResponse.take(50)}...")
+        val aiMessage = ChatMessage(
+            message = finalResponse,
+            isUser = false
+        )
+        chatDao.insertMessage(aiMessage)
+        Log.d(TAG, "AI response saved")
+    }
+
+    private suspend fun ensureConversation() {
+        if (!userPreferencesRepository.isGeminiApiKeyConfigured()) {
+            throw Exception("Gemini API key is not configured. Please set your API key in Settings or Chat.")
+        }
+
+        // Initialize service if needed
+        if (!llmService.isInitialized()) {
+            val initResult = llmService.initialize("")
+            if (initResult.isFailure) {
+                throw initResult.exceptionOrNull() ?: Exception("Failed to initialize LLM")
+            }
+        }
+
+        // Create conversation if needed, replaying history from Room DB with sliding window
+        if (!llmService.hasActiveConversation()) {
+            val allMessages = chatDao.getAllMessagesForContext()
+
+            // Extract system prompt
+            val systemPrompt = allMessages
+                .firstOrNull { it.isSystemPrompt }
+                ?.message ?: run {
+                    val chatContext = aiContextRepository.getChatContext()
+                    buildSystemPrompt(chatContext)
+                }
+
+            // Build history (excluding system prompt), taking last 20 messages for sliding window
+            val history = allMessages
+                .filter { !it.isSystemPrompt }
+                .takeLast(20)
+                .map { it.message to it.isUser }
+
+            val result = llmService.createConversation(systemPrompt, history, withTools = true)
+            if (result.isFailure) {
+                throw result.exceptionOrNull() ?: Exception("Failed to create conversation")
+            }
+            Log.d(TAG, "Conversation created with ${history.size} history messages")
+        }
+    }
+
+    suspend fun deleteAllMessages() {
+        llmService.closeConversation()
+        chatDao.deleteAllMessages()
+    }
+
+    suspend fun deleteOldMessages(beforeTimestamp: Long) {
+        // Conversation needs to be recreated after history changes
+        llmService.closeConversation()
+        chatDao.deleteMessagesBefore(beforeTimestamp)
+    }
+
+    suspend fun getMessageCount(): Int = chatDao.getMessageCount()
+
+    /**
+     * Resolves one tool call into a line for the chat. Returns null when there's
+     * nothing to say (the transaction card carries its own text).
+     */
+    private suspend fun handleToolCall(call: LlmEvent.ToolCall, userMessage: String): String? {
+        if (com.mudal.tracker.BuildConfig.DEBUG) Log.d(TAG, "tool call ${call.name} ${call.arguments.keys}")
+        return handleToolCallInner(call, userMessage)
+    }
+
+    /** Accept either camelCase or snake_case parameter names. */
+    private fun Map<String, Any?>.arg(camel: String): Any? =
+        this[camel] ?: this[camel.replace(Regex("([A-Z])")) { "_" + it.value.lowercase() }]
+
+    /** Category the user named, tolerant of "Food", "food and dining", "FOOD & DINING". */
+    private fun matchCategory(wanted: String, categories: List<com.mudal.tracker.data.database.entity.CategoryEntity>): String? {
+        val norm = { x: String -> x.lowercase().replace("&", "and").replace(Regex("[^a-z0-9]+"), " ").trim() }
+        val w = norm(wanted); if (w.isEmpty()) return null
+        return categories.firstOrNull { norm(it.name) == w }?.name
+            ?: categories.firstOrNull { norm(it.name).startsWith(w) || w.startsWith(norm(it.name)) }?.name
+            ?: categories.firstOrNull { norm(it.name).split(" ").first() == w.split(" ").first() }?.name
+    }
+
+    private suspend fun handleToolCallInner(call: LlmEvent.ToolCall, userMessage: String): String? = when (call.name) {
+        MudalTools.ADD_TRANSACTION -> {
+            val draft = TransactionDraft.fromToolArgs(
+                args = call.arguments,
+                sourceText = userMessage,
+                categories = categoryRepository.getVisibleCategories().first(),
+                accounts = accountBalanceRepository.getAllLatestBalancesOnce(),
+                fallbackCategory = { merchant ->
+                    com.mudal.tracker.data.mapper.BuiltinCategoryNames.current(SharedCategoryMapping.getCategory(merchant))
+                }
+            )
+            if (draft == null) {
+                "I couldn't work out the amount. Try something like \"coffee 120 at Starbucks\"."
+            } else {
+                _pendingAction.value = PendingChatAction.Add(draft)
+                val currency = userPreferencesRepository.baseCurrency.first()
+                "Here's what I'll add — confirm below:\n${CurrencyFormatter.formatCurrency(draft.amount, currency)} " +
+                    "${if (draft.type == TransactionType.INCOME) "from" else "at"} ${draft.merchant} · ${draft.category} · ${draft.accountLabel}"
+            }
+        }
+        MudalTools.DELETE_TRANSACTION, MudalTools.UPDATE_TRANSACTION -> {
+            val match = findTransaction(call.arguments)
+            val target = match?.transaction
+            // Say so when the day or amount had to be dropped to find it.
+            val closest = if (match?.loosened == true) "I couldn't find an exact match — this is the closest one. " else ""
+            if (target == null) {
+                "I couldn't find a matching transaction in the last 30 days. Try the merchant name and amount."
+            } else if (call.name == MudalTools.DELETE_TRANSACTION) {
+                _pendingAction.value = PendingChatAction.Delete(target)
+                "${closest}Delete this one? Confirm below:\n${describe(target)}"
+            } else {
+                val newCategory = (call.arguments.arg("newCategory") as? String)?.trim()?.takeIf { it.isNotEmpty() }?.let { wanted ->
+                    matchCategory(wanted, categoryRepository.getVisibleCategories().first())
+                }?.takeIf { it != target.category }
+                val newMerchant = (call.arguments.arg("newMerchant") as? String)?.trim()
+                    ?.takeIf { it.isNotEmpty() && !it.equals(target.merchantName, ignoreCase = true) }
+                if (newCategory == null && newMerchant == null) {
+                    "What should I change it to? Say a category from your list or a new merchant name."
+                } else {
+                    _pendingAction.value = PendingChatAction.Update(target, newCategory, newMerchant)
+                    "${closest}Update this one? Confirm below:\n${describe(target)} → " +
+                        listOfNotNull(newMerchant?.let { "merchant $it" }, newCategory?.let { "category $it" }).joinToString(", ")
+                }
+            }
+        }
+        MudalTools.MONTH_SUMMARY -> {
+            val m = aiContextRepository.getChatContext().monthSummary
+            val currency = userPreferencesRepository.baseCurrency.first()
+            "This month: ${CurrencyFormatter.formatCurrency(m.totalExpense, currency)} spent, " +
+                "${CurrencyFormatter.formatCurrency(m.totalIncome, currency)} received, ${m.transactionCount} transactions."
+        }
+        MudalTools.SPENDING_BY_CATEGORY -> {
+            val category = (call.arguments["category"] as? String)?.trim().orEmpty()
+            val currency = userPreferencesRepository.baseCurrency.first()
+            val spend = aiContextRepository.getCategorySpending(category)
+            if (spend == null) "Nothing spent on $category this month."
+            else "${CurrencyFormatter.formatCurrency(spend.amount, currency)} on ${spend.category} this month across ${spend.transactionCount} transactions."
+        }
+        else -> null
+    }
+
+    private suspend fun findTransaction(args: Map<String, Any?>): TransactionFinder.Match? {
+        val words = (args["merchant"] as? String).orEmpty()
+        val amount = (args["amount"] as? Number)?.toDouble()?.takeIf { it > 0 }?.let { BigDecimal.valueOf(it) }
+        val daysAgo = (args.arg("daysAgo") as? Number)?.toInt()?.takeIf { it >= 0 }
+        val now = java.time.LocalDateTime.now()
+        val recent = transactionRepository.getTransactionsBetweenDates(now.minusDays(30), now).first()
+        return TransactionFinder.findWithFallback(recent, words, amount, daysAgo)
+    }
+
+    /** An existing row is shown in ITS currency, never relabelled with the base one. */
+    private fun describe(tx: TransactionEntity): String =
+        "${CurrencyFormatter.formatCurrency(tx.amount, tx.currency)} ${if (tx.transactionType == TransactionType.INCOME) "from" else "at"} ${tx.merchantName} · ${tx.category} · " +
+            tx.dateTime.format(java.time.format.DateTimeFormatter.ofPattern("d MMM"))
+
+    /**
+     * Thin system prompt (#170): who the assistant is, the month at a glance,
+     * the user's categories and accounts, and how to use the tools. The old
+     * prompt embedded recent transactions, which a 1.5B model tends to parrot
+     * back into tool arguments.
+     */
+    private suspend fun buildSystemPrompt(context: ChatContext): String {
+        val monthSummary = context.monthSummary
+        val currency = userPreferencesRepository.baseCurrency.first()
+        val categories = categoryRepository.getVisibleCategories().first()
+        val expense = categories.filter { !it.isIncome }.joinToString(", ") { it.name }
+        val income = categories.filter { it.isIncome }.joinToString(", ") { it.name }
+        val accounts = accountBalanceRepository.getAllLatestBalancesOnce()
+            .joinToString(", ") { it.alias ?: "${it.bankName} ${it.accountLast4}" }
+            .ifEmpty { "none yet" }
+
+        return """
+        $PROMPT_MARKER
+        You are Mudal AI, a friendly assistant inside an expense tracker. Today is ${context.currentDate}.
+        This month so far: ${CurrencyFormatter.formatCurrency(monthSummary.totalExpense, currency)} spent, ${CurrencyFormatter.formatCurrency(monthSummary.totalIncome, currency)} income, ${monthSummary.transactionCount} transactions.
+
+        When the user tells you about money they spent, paid, bought or received, call addTransaction. Use EXPENSE unless they clearly received money.
+        When the user asks how much they spent on something, call spendingByCategory; for this month's overall totals call monthSummary (the figures below are only a snapshot from when this chat started).
+        If the user refers to something already recorded — "the tea from today", "that uber", "change", "should be", "was actually", "delete", "remove" — call updateTransaction or deleteTransaction with the words they used to identify it. Never call addTransaction for those.
+        Otherwise answer briefly and helpfully. Never invent transactions or figures, and never say you added, changed or deleted anything yourself — only the tools do that, and the user confirms each one.
+
+        Expense categories: $expense
+        Income categories: $income
+        Accounts: $accounts
+
+        Plain text only: no markdown, asterisks or backticks.
+        """.trimIndent()
+    }
+
+    suspend fun updateSystemPrompt() {
+        val chatContext = aiContextRepository.getChatContext()
+        val newPrompt = buildSystemPrompt(chatContext)
+        userPreferencesRepository.updateSystemPrompt(newPrompt)
+        // Close conversation so it gets recreated with updated prompt
+        llmService.closeConversation()
+        Log.d(TAG, "System prompt updated with latest financial data")
+    }
+
+    suspend fun getFormattedContextForDisplay(): String {
+        val chatContext = aiContextRepository.getChatContext()
+        val monthSummary = chatContext.monthSummary
+        val currency = userPreferencesRepository.baseCurrency.first()
+
+        return """
+        Hi! I'm Mudal AI.
+
+        Tell me what you spent and I'll add it after you confirm — e.g. "coffee 120 at Starbucks" or "got 50000 salary". Ask "how much on groceries this month?" for a total.
+
+        This month so far: ${monthSummary.transactionCount} transactions, ${CurrencyFormatter.formatCurrency(monthSummary.totalExpense, currency)} spent.
+        Nothing is saved without your tap.
+        """.trimIndent()
+    }
+
+    companion object {
+        private const val PROMPT_MARKER = "[Mudal tools v6]"
+        private val CLAIMS_A_CHANGE = Regex("\\b(I(?:'ve| have)?|has been|have been|is now|was) (added|updated|changed|deleted|removed|recorded)\\b", RegexOption.IGNORE_CASE)
+        private const val TAG = "LlmRepository"
+    }
+}

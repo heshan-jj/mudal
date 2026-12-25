@@ -1,10 +1,9 @@
-<!-- Mudal fork: modified from PennyWise AI (AGPL-3.0-only) on 2026-10-21 - see NOTICE. -->
 # Mudal — Agent Guide
 
 Mudal is a privacy-first, AI-powered expense tracker that extracts
 transactions from bank SMS **entirely on-device**. The primary app is Android
 (Jetpack Compose + Material 3); the repo also contains a Kotlin Multiplatform
-`shared` module, an `iosApp`, and a `pennywise-web` frontend.
+`shared` module and an `iosApp`.
 
 **This file is a router, not a manual.** Read the linked topic doc when a task
 touches its area. Everything under **Hard Constraints** is non-negotiable.
@@ -74,10 +73,10 @@ part of the gate — don't use them to verify.
   StateFlow (unidirectional data flow) · Hilt DI · Room · WorkManager (background
   SMS scanning) · optional Google Gemini API assistant (user-supplied key).
 - **Modules:** `app` (Android) · `parser-core` (pure-Kotlin bank SMS parsers, no
-  Android deps) · `shared` (KMP) · `iosApp` · `pennywise-web`.
+  Android deps) · `shared` (KMP) · `iosApp`.
 - **UI:** Material You dynamic color (Android 12+), full light/dark with semantic
   color roles, 8dp grid, Material 3 type scale. All screens use
-  `PennyWiseScaffold` for consistent system-bar / TopAppBar handling. Always
+  `MudalScaffold` for consistent system-bar / TopAppBar handling. Always
   check both light and dark themes.
 - **Versioning:** SemVer (MAJOR breaking / MINOR features / PATCH fixes). The
   live version is in `app/build.gradle.kts`.
@@ -92,7 +91,7 @@ part of the gate — don't use them to verify.
 | Adding a bank parser | `docs/adding-bank-parsers.md` | New/changed parser in `parser-core` |
 | Parser tests | `docs/parser-test-standards.md` | Writing parser tests |
 | DB migrations | `docs/database-migrations.md` | Room schema changes |
-| Supported banks | `docs/BANK_SUPPORT.md`, `docs/supported-banks.json` | Which banks/patterns are covered (144 banks, 23 countries) |
+| Supported banks | `docs/BANK_SUPPORT.md`, `docs/supported-banks.json` | Which banks/patterns are covered (5 Sri Lankan banks) |
 | Roadmap / requirements | `docs/planned-features.md`, `docs/prd-unified-currency.md` | Feature scope / intent |
 
 **Subagents:** `backup-maintainer` (backup-serialized changes) ·
@@ -105,8 +104,5 @@ clean tree — run `./scripts/release.sh patch|minor|major --yes` (preview first
 with `--dry-run`). It commits/tags the current branch and pushes `main`, so the
 branch state matters.
 `scripts/release.sh` is the single source of truth — it bumps the version,
-generates changelogs + release notes, builds the APKs (standard flavor signed;
-the F-Droid APK stays unsigned for IzzyOnDroid), tags, pushes, and cuts the
+generates changelogs + release notes, builds the APK, tags, pushes, and cuts the
 GitHub release. Full flag reference in `docs/RELEASE.md`.
-`--web` needs Docker (OrbStack) running and `bun install` done in
-`pennywise-web/` — a fresh worktree has no `node_modules`.

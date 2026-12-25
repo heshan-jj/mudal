@@ -4,7 +4,6 @@ export const ISSUES_URL = `${REPO_URL}/issues`;
 export const NEW_ISSUE_URL = `${REPO_URL}/issues/new/choose`;
 export const BANK_REQUEST_URL = `${REPO_URL}/issues/new?template=bank_support_request.md`;
 export const LICENSE_URL = `${REPO_URL}/blob/main/LICENSE`;
-export const UPSTREAM_URL = "https://github.com/sarim2000/pennywiseai-tracker";
 
 export const PRIVACY_EFFECTIVE_DATE = "22 October 2026";
 

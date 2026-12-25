@@ -4,7 +4,7 @@
 
 **Goal:** Eliminate silent in-memory database fallback and broken recovery paths in Mudal's SQLCipher setup, add atomic plaintext→encrypted DB migration, and restore CI/release gates before Workstreams 2 and 3.
 
-**Architecture:** Keep Hilt's `@Singleton PennyWiseDatabase` graph unchanged while replacing `inMemoryDatabaseBuilder` with two `SupportSQLiteOpenHelper.Factory` implementations (`FailingOpenHelperFactory` for startup key/migration errors and `KeyAwareOpenHelperFactory` for open-time SQLCipher failures) so all errors surface `DatabaseErrorScreen` instead of dropping writes in RAM. Add a pre-Room `PlaintextDatabaseMigrator` using SQLCipher's `sqlcipher_export`, perform reset/restore via close → delete sidecars → process restart (with staged `cacheDir/pending_restore.json`), and align `.github/workflows/{test,release}.yml`, `scripts/release.sh`, `init.sh`, and `docs/FORK_PLAN.md` so GitHub Actions owns release publishing behind passing tests.
+**Architecture:** Keep Hilt's `@Singleton MudalDatabase` graph unchanged while replacing `inMemoryDatabaseBuilder` with two `SupportSQLiteOpenHelper.Factory` implementations (`FailingOpenHelperFactory` for startup key/migration errors and `KeyAwareOpenHelperFactory` for open-time SQLCipher failures) so all errors surface `DatabaseErrorScreen` instead of dropping writes in RAM. Add a pre-Room `PlaintextDatabaseMigrator` using SQLCipher's `sqlcipher_export`, perform reset/restore via close → delete sidecars → process restart (with staged `cacheDir/pending_restore.json`), and align `.github/workflows/{test,release}.yml`, `scripts/release.sh`, `init.sh`, and `docs/FORK_PLAN.md` so GitHub Actions owns release publishing behind passing tests.
 
 **Tech Stack:** Kotlin `2.3.21`, Android Gradle Plugin `9.2.1`, Room `2.8.4`, SQLCipher `net.zetetic:sqlcipher-android:4.19.1`, Hilt `2.59.2`, JUnit 4 + MockK (JVM), AndroidX Test (`androidTest`), GitHub Actions, Bash.
 
@@ -22,7 +22,7 @@
 ## Review Focus
 
 1. **Legacy plaintext DB with WAL/SHM sidecars and no wrapped key:** `DatabaseKeyManager.getOrCreatePassphrase()` sees `dbFile.exists()` and `prefs` empty — must detect `"SQLite format 3\u0000"`, generate a new wrapped key, checkpoint WAL, export via `sqlcipher_export`, preserve `PRAGMA user_version`, and swap atomically without losing rows.
-2. **Corrupt or wrong-key encrypted DB when Keystore key exists:** `getOrCreatePassphrase()` succeeds, Room builds lazily, then first query fails in SQLCipher — `KeyAwareOpenHelperFactory` must call `databaseKeyManager.markError(...)` and throw `DatabaseKeyException`, flipping `MainActivity` to `DatabaseErrorScreen` without crashing `PennyWiseApplication` background coroutines.
+2. **Corrupt or wrong-key encrypted DB when Keystore key exists:** `getOrCreatePassphrase()` succeeds, Room builds lazily, then first query fails in SQLCipher — `KeyAwareOpenHelperFactory` must call `databaseKeyManager.markError(...)` and throw `DatabaseKeyException`, flipping `MainActivity` to `DatabaseErrorScreen` without crashing `MudalApplication` background coroutines.
 3. **Restore backup file unreadable or invalid JSON before reset:** Selecting an unreadable/corrupt SAF `Uri` on `DatabaseErrorScreen` must fail during `cacheDir/pending_restore.json` staging *before* closing/wiping the DB or key; and if `pending_restore.json` fails during `BackupImporter.importBackup`, it must be deleted in `finally` and surfaced cleanly instead of infinite-looping.
 4. **Reset/restore leaves stale `-wal`/`-shm` sidecars behind:** Deleting only the main DB file while `-wal`/`-shm` remain causes SQLite corruption on next open — `resetDatabaseAndKey()` must remove `-wal`, `-shm`, `-journal`, `.tmp`, and `.bak` sidecars too.
 5. **Windows `init.sh` and `scripts/release.sh` dry-run/CI behavior:** `init.sh` must resolve JDK 21 on Windows (Android Studio JBR / Gradle JDK cache) without requiring manual `JAVA_HOME`, and `scripts/release.sh` must run tests before bumping version, check `app-release.aab` (not `app-standard-release.aab`) under `--play`, and never run `gh release create` alongside `release.yml`.
@@ -31,16 +31,16 @@
 
 ## File Structure
 
-- **Modify:** `app/src/main/java/com/pennywiseai/tracker/data/database/DatabaseKeyManager.kt` — add `isPlaintextSqlite(File)` and `deleteDatabaseFiles(File)` sidecar cleanup; allow plaintext DBs with missing prefs to generate a key instead of throwing key loss; remove unused `getInstance()`.
-- **Create:** `app/src/main/java/com/pennywiseai/tracker/data/database/DatabaseOpenHelpers.kt` — `FailingOpenHelperFactory` and `KeyAwareOpenHelperFactory`.
-- **Create:** `app/src/main/java/com/pennywiseai/tracker/data/database/PlaintextDatabaseMigrator.kt` — atomic pre-Room plaintext SQLite → SQLCipher conversion preserving `PRAGMA user_version`.
-- **Modify:** `app/src/main/java/com/pennywiseai/tracker/di/DatabaseModule.kt` — rethrow `System.loadLibrary("sqlcipher")`, invoke `PlaintextDatabaseMigrator.migrateIfNeeded`, replace `inMemoryDatabaseBuilder` with `FailingOpenHelperFactory`, wrap `SupportOpenHelperFactory` in `KeyAwareOpenHelperFactory`, remove `PennyWiseDatabase.setInstance`.
-- **Modify:** `app/src/main/java/com/pennywiseai/tracker/data/database/PennyWiseDatabase.kt` — remove unused `getInstance()`, `setInstance()`, and `INSTANCE`.
-- **Modify:** `app/src/main/java/com/pennywiseai/tracker/MainActivity.kt` — inject `PennyWiseDatabase`, stage backup `Uri` to `cacheDir/pending_restore.json`, close DB + reset key + restart process on Reset/Restore, consume `pending_restore.json` after fresh Hilt startup.
-- **Modify:** `app/src/main/java/com/pennywiseai/tracker/ui/screens/database/DatabaseErrorScreen.kt` — surface optional staging/restore error message if staging/import fails.
-- **Modify:** `app/src/main/java/com/pennywiseai/tracker/PennyWiseApplication.kt` — guard startup DB-collecting coroutines against `DatabaseKeyException` / `hasKeyError()`.
-- **Test (JVM):** `app/src/test/java/com/pennywiseai/tracker/data/database/DatabaseKeyManagerTest.kt`, `app/src/test/java/com/pennywiseai/tracker/data/database/DatabaseOpenHelpersTest.kt`
-- **Test (Instrumented):** `app/src/androidTest/java/com/pennywiseai/tracker/data/database/SqlCipherEncryptionTest.kt`
+- **Modify:** `app/src/main/java/com/mudal/tracker/data/database/DatabaseKeyManager.kt` — add `isPlaintextSqlite(File)` and `deleteDatabaseFiles(File)` sidecar cleanup; allow plaintext DBs with missing prefs to generate a key instead of throwing key loss; remove unused `getInstance()`.
+- **Create:** `app/src/main/java/com/mudal/tracker/data/database/DatabaseOpenHelpers.kt` — `FailingOpenHelperFactory` and `KeyAwareOpenHelperFactory`.
+- **Create:** `app/src/main/java/com/mudal/tracker/data/database/PlaintextDatabaseMigrator.kt` — atomic pre-Room plaintext SQLite → SQLCipher conversion preserving `PRAGMA user_version`.
+- **Modify:** `app/src/main/java/com/mudal/tracker/di/DatabaseModule.kt` — rethrow `System.loadLibrary("sqlcipher")`, invoke `PlaintextDatabaseMigrator.migrateIfNeeded`, replace `inMemoryDatabaseBuilder` with `FailingOpenHelperFactory`, wrap `SupportOpenHelperFactory` in `KeyAwareOpenHelperFactory`, remove `MudalDatabase.setInstance`.
+- **Modify:** `app/src/main/java/com/mudal/tracker/data/database/MudalDatabase.kt` — remove unused `getInstance()`, `setInstance()`, and `INSTANCE`.
+- **Modify:** `app/src/main/java/com/mudal/tracker/MainActivity.kt` — inject `MudalDatabase`, stage backup `Uri` to `cacheDir/pending_restore.json`, close DB + reset key + restart process on Reset/Restore, consume `pending_restore.json` after fresh Hilt startup.
+- **Modify:** `app/src/main/java/com/mudal/tracker/ui/screens/database/DatabaseErrorScreen.kt` — surface optional staging/restore error message if staging/import fails.
+- **Modify:** `app/src/main/java/com/mudal/tracker/MudalApplication.kt` — guard startup DB-collecting coroutines against `DatabaseKeyException` / `hasKeyError()`.
+- **Test (JVM):** `app/src/test/java/com/mudal/tracker/data/database/DatabaseKeyManagerTest.kt`, `app/src/test/java/com/mudal/tracker/data/database/DatabaseOpenHelpersTest.kt`
+- **Test (Instrumented):** `app/src/androidTest/java/com/mudal/tracker/data/database/SqlCipherEncryptionTest.kt`
 - **Create:** `.github/workflows/test.yml`
 - **Modify:** `.github/workflows/release.yml`, `scripts/release.sh`, `init.sh`, `docs/FORK_PLAN.md`, `.superpowers/sdd/2026-10-21-gemini-api-integration/progress.md`
 
@@ -49,8 +49,8 @@
 ### Task 1: Plaintext Detection & Sidecar Cleanup in `DatabaseKeyManager`
 
 **Files:**
-- Modify: `app/src/main/java/com/pennywiseai/tracker/data/database/DatabaseKeyManager.kt`
-- Test: `app/src/test/java/com/pennywiseai/tracker/data/database/DatabaseKeyManagerTest.kt`
+- Modify: `app/src/main/java/com/mudal/tracker/data/database/DatabaseKeyManager.kt`
+- Test: `app/src/test/java/com/mudal/tracker/data/database/DatabaseKeyManagerTest.kt`
 
 **Interfaces:**
 - Produces in `DatabaseKeyManager.Companion`:
@@ -66,11 +66,11 @@
 Add three tests covering plaintext exemption, non-plaintext key loss, and sidecar file deletion using `java.nio.file.Files.createTempDirectory`:
 - `plaintext db file with missing key generates passphrase instead of key loss error`: create a temp file starting with `"SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)`, point `context.getDatabasePath(any())` at it, call `manager.getOrCreatePassphrase()`, assert 32-byte key returned and `manager.hasKeyError() == false`.
 - `encrypted db file with missing key still triggers key loss error`: create a temp file with 32 random/non-SQLite bytes, point `context.getDatabasePath(any())` at it, assert `assertThrows(DatabaseKeyException::class.java) { manager.getOrCreatePassphrase() }` and `manager.hasKeyError() == true`.
-- `resetDatabaseAndKey deletes wal shm journal tmp and bak sidecar files`: create temp `pennywise_database` plus `-wal`, `-shm`, `-journal`, `.tmp`, `.bak` files, call `manager.resetDatabaseAndKey()`, assert all sidecar files no longer exist.
+- `resetDatabaseAndKey deletes wal shm journal tmp and bak sidecar files`: create temp `mudal_database` plus `-wal`, `-shm`, `-journal`, `.tmp`, `.bak` files, call `manager.resetDatabaseAndKey()`, assert all sidecar files no longer exist.
 
 - [ ] **Step 2: Run `DatabaseKeyManagerTest` to verify it fails**
 
-Run: `.\gradlew.bat :app:testDebugUnitTest --tests "com.pennywiseai.tracker.data.database.DatabaseKeyManagerTest"`
+Run: `.\gradlew.bat :app:testDebugUnitTest --tests "com.mudal.tracker.data.database.DatabaseKeyManagerTest"`
 Expected: FAIL (plaintext file triggers `DatabaseKeyException`; sidecars remain on disk).
 
 - [ ] **Step 3: Implement `isPlaintextSqlite`, `deleteDatabaseFiles`, updated `getOrCreatePassphrase`, and remove `getInstance` in `DatabaseKeyManager.kt`**
@@ -80,18 +80,18 @@ In `DatabaseKeyManager.kt`:
 - Implement `fun isPlaintextSqlite(dbFile: File): Boolean`: returns `false` if `!dbFile.exists() || !dbFile.isFile || dbFile.length() < SQLITE_HEADER.size`; otherwise reads first 16 bytes via `FileInputStream` and compares `bytesRead == SQLITE_HEADER.size && buffer.contentEquals(SQLITE_HEADER)`.
 - Implement `fun deleteDatabaseFiles(dbFile: File): Boolean`: calls `dbFile.delete()` and deletes `File("${dbFile.path}$suffix")` for each suffix in `SIDECAR_SUFFIXES` if present.
 - In `getOrCreatePassphrase()`: change `if (dbFile.exists())` to `if (dbFile.exists() && !isPlaintextSqlite(dbFile))`.
-- In `resetDatabaseAndKey()`: call `context.deleteDatabase(PennyWiseDatabase.DATABASE_NAME)` and `deleteDatabaseFiles(context.getDatabasePath(PennyWiseDatabase.DATABASE_NAME))`.
+- In `resetDatabaseAndKey()`: call `context.deleteDatabase(MudalDatabase.DATABASE_NAME)` and `deleteDatabaseFiles(context.getDatabasePath(MudalDatabase.DATABASE_NAME))`.
 - Delete `instance` and `fun getInstance(context: Context)` from `DatabaseKeyManager.Companion`.
 
 - [ ] **Step 4: Run `DatabaseKeyManagerTest` to verify it passes**
 
-Run: `.\gradlew.bat :app:testDebugUnitTest --tests "com.pennywiseai.tracker.data.database.DatabaseKeyManagerTest"`
+Run: `.\gradlew.bat :app:testDebugUnitTest --tests "com.mudal.tracker.data.database.DatabaseKeyManagerTest"`
 Expected: PASS (all 8 tests green).
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add app/src/main/java/com/pennywiseai/tracker/data/database/DatabaseKeyManager.kt app/src/test/java/com/pennywiseai/tracker/data/database/DatabaseKeyManagerTest.kt
+git add app/src/main/java/com/mudal/tracker/data/database/DatabaseKeyManager.kt app/src/test/java/com/mudal/tracker/data/database/DatabaseKeyManagerTest.kt
 git commit -m "fix(db): allow plaintext DB upgrade and clean sidecars on key reset"
 ```
 
@@ -100,8 +100,8 @@ git commit -m "fix(db): allow plaintext DB upgrade and clean sidecars on key res
 ### Task 2: `FailingOpenHelperFactory` & `KeyAwareOpenHelperFactory`
 
 **Files:**
-- Create: `app/src/main/java/com/pennywiseai/tracker/data/database/DatabaseOpenHelpers.kt`
-- Create: `app/src/test/java/com/pennywiseai/tracker/data/database/DatabaseOpenHelpersTest.kt`
+- Create: `app/src/main/java/com/mudal/tracker/data/database/DatabaseOpenHelpers.kt`
+- Create: `app/src/test/java/com/mudal/tracker/data/database/DatabaseOpenHelpersTest.kt`
 
 **Interfaces:**
 - Consumes: `DatabaseKeyManager.markError(String, Throwable?)`, `DatabaseKeyException`
@@ -118,24 +118,24 @@ Write JVM unit tests using MockK:
 
 - [ ] **Step 2: Run `DatabaseOpenHelpersTest` to verify it fails**
 
-Run: `.\gradlew.bat :app:testDebugUnitTest --tests "com.pennywiseai.tracker.data.database.DatabaseOpenHelpersTest"`
+Run: `.\gradlew.bat :app:testDebugUnitTest --tests "com.mudal.tracker.data.database.DatabaseOpenHelpersTest"`
 Expected: FAIL (unresolved reference `FailingOpenHelperFactory`, `KeyAwareOpenHelperFactory`).
 
 - [ ] **Step 3: Implement `DatabaseOpenHelpers.kt`**
 
-Implement both factories in `app/src/main/java/com/pennywiseai/tracker/data/database/DatabaseOpenHelpers.kt`:
+Implement both factories in `app/src/main/java/com/mudal/tracker/data/database/DatabaseOpenHelpers.kt`:
 - `FailingOpenHelperFactory` returns a `SupportSQLiteOpenHelper` storing `databaseName = configuration.name`; `writableDatabase` and `readableDatabase` throw `DatabaseKeyException(errorMessage, cause)`; `setWriteAheadLoggingEnabled` and `close` are no-ops.
 - `KeyAwareOpenHelperFactory` delegates `create(configuration)` and wraps `delegateHelper.writableDatabase` / `delegateHelper.readableDatabase` in `try/catch (e: Exception)` (rethrow `CancellationException` and `DatabaseKeyException` as-is; for other `Exception`, call `databaseKeyManager.markError("Failed to open encrypted database: ${e.message}", e)` and throw `DatabaseKeyException(..., e)`).
 
 - [ ] **Step 4: Run `DatabaseOpenHelpersTest` to verify it passes**
 
-Run: `.\gradlew.bat :app:testDebugUnitTest --tests "com.pennywiseai.tracker.data.database.DatabaseOpenHelpersTest"`
+Run: `.\gradlew.bat :app:testDebugUnitTest --tests "com.mudal.tracker.data.database.DatabaseOpenHelpersTest"`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add app/src/main/java/com/pennywiseai/tracker/data/database/DatabaseOpenHelpers.kt app/src/test/java/com/pennywiseai/tracker/data/database/DatabaseOpenHelpersTest.kt
+git add app/src/main/java/com/mudal/tracker/data/database/DatabaseOpenHelpers.kt app/src/test/java/com/mudal/tracker/data/database/DatabaseOpenHelpersTest.kt
 git commit -m "feat(db): add FailingOpenHelperFactory and KeyAwareOpenHelperFactory"
 ```
 
@@ -144,8 +144,8 @@ git commit -m "feat(db): add FailingOpenHelperFactory and KeyAwareOpenHelperFact
 ### Task 3: `PlaintextDatabaseMigrator` (Pre-Room Plaintext → SQLCipher Upgrade)
 
 **Files:**
-- Create: `app/src/main/java/com/pennywiseai/tracker/data/database/PlaintextDatabaseMigrator.kt`
-- Modify: `app/src/androidTest/java/com/pennywiseai/tracker/data/database/SqlCipherEncryptionTest.kt`
+- Create: `app/src/main/java/com/mudal/tracker/data/database/PlaintextDatabaseMigrator.kt`
+- Modify: `app/src/androidTest/java/com/mudal/tracker/data/database/SqlCipherEncryptionTest.kt`
 
 **Interfaces:**
 - Consumes: `DatabaseKeyManager.isPlaintextSqlite(File)`, `net.zetetic.database.sqlcipher.SQLiteDatabase`
@@ -160,7 +160,7 @@ Add `testPlaintextDatabaseUpgradesToEncrypted`:
 3. Call `val result = PlaintextDatabaseMigrator.migrateIfNeeded(dbFile, correctPassphrase)`.
 4. Assert `result.isSuccess && result.getOrThrow() == true`.
 5. Assert `DatabaseKeyManager.isPlaintextSqlite(dbFile) == false`.
-6. Open with `Room.databaseBuilder(..., testDbName).openHelperFactory(SupportOpenHelperFactory(correctPassphrase)).addMigrations(*PennyWiseDatabase.ALL_MIGRATIONS).build()` and assert the `"Plaintext Bakery"` transaction and `PRAGMA user_version == SCHEMA_VERSION` are preserved intact.
+6. Open with `Room.databaseBuilder(..., testDbName).openHelperFactory(SupportOpenHelperFactory(correctPassphrase)).addMigrations(*MudalDatabase.ALL_MIGRATIONS).build()` and assert the `"Plaintext Bakery"` transaction and `PRAGMA user_version == SCHEMA_VERSION` are preserved intact.
 7. Assert calling `migrateIfNeeded(dbFile, correctPassphrase)` a second time returns `Result.success(false)` (idempotent no-op).
 
 - [ ] **Step 2: Compile `androidTest` to confirm test fails before implementation**
@@ -191,20 +191,20 @@ Expected: PASS (compiles cleanly; unit tests pass; run `connectedDebugAndroidTes
 - [ ] **Step 5: Commit**
 
 ```bash
-git add app/src/main/java/com/pennywiseai/tracker/data/database/PlaintextDatabaseMigrator.kt app/src/androidTest/java/com/pennywiseai/tracker/data/database/SqlCipherEncryptionTest.kt
+git add app/src/main/java/com/mudal/tracker/data/database/PlaintextDatabaseMigrator.kt app/src/androidTest/java/com/mudal/tracker/data/database/SqlCipherEncryptionTest.kt
 git commit -m "feat(db): add atomic plaintext-to-SQLCipher upgrade migrator"
 ```
 
 ---
 
-### Task 4: Wire `DatabaseModule`, Remove `PennyWiseDatabase.getInstance()`, Harden `MainActivity` & `PennyWiseApplication`
+### Task 4: Wire `DatabaseModule`, Remove `MudalDatabase.getInstance()`, Harden `MainActivity` & `MudalApplication`
 
 **Files:**
-- Modify: `app/src/main/java/com/pennywiseai/tracker/di/DatabaseModule.kt`
-- Modify: `app/src/main/java/com/pennywiseai/tracker/data/database/PennyWiseDatabase.kt`
-- Modify: `app/src/main/java/com/pennywiseai/tracker/MainActivity.kt`
-- Modify: `app/src/main/java/com/pennywiseai/tracker/PennyWiseApplication.kt`
-- Modify: `app/src/main/java/com/pennywiseai/tracker/ui/screens/database/DatabaseErrorScreen.kt`
+- Modify: `app/src/main/java/com/mudal/tracker/di/DatabaseModule.kt`
+- Modify: `app/src/main/java/com/mudal/tracker/data/database/MudalDatabase.kt`
+- Modify: `app/src/main/java/com/mudal/tracker/MainActivity.kt`
+- Modify: `app/src/main/java/com/mudal/tracker/MudalApplication.kt`
+- Modify: `app/src/main/java/com/mudal/tracker/ui/screens/database/DatabaseErrorScreen.kt`
 - Modify: `app/src/main/res/values/strings.xml`
 
 **Interfaces:**
@@ -212,21 +212,21 @@ git commit -m "feat(db): add atomic plaintext-to-SQLCipher upgrade migrator"
 - Produces:
   - `MainActivity` stages backup `Uri` to `File(cacheDir, "pending_restore.json")`, closes `database`, resets key, restarts process, and imports `pending_restore.json` on clean startup before deleting it.
 
-- [ ] **Step 1: Update `PennyWiseDatabase.kt` and `DatabaseModule.kt`**
+- [ ] **Step 1: Update `MudalDatabase.kt` and `DatabaseModule.kt`**
 
-In `PennyWiseDatabase.kt`:
+In `MudalDatabase.kt`:
 - Remove `INSTANCE`, `getInstance(context)`, and `setInstance(database)` while keeping `DATABASE_NAME` and `ALL_MIGRATIONS`.
 
 In `DatabaseModule.kt`:
 - `System.loadLibrary("sqlcipher")`: wrap in `try { ... } catch (t: Throwable) { Log.e(...); throw t }` (never swallow).
-- Try `val passphrase = databaseKeyManager.getOrCreatePassphrase()` and `PlaintextDatabaseMigrator.migrateIfNeeded(context.getDatabasePath(PennyWiseDatabase.DATABASE_NAME), passphrase).getOrThrow()`.
+- Try `val passphrase = databaseKeyManager.getOrCreatePassphrase()` and `PlaintextDatabaseMigrator.migrateIfNeeded(context.getDatabasePath(MudalDatabase.DATABASE_NAME), passphrase).getOrThrow()`.
 - If successful, set `openHelperFactory = KeyAwareOpenHelperFactory(SupportOpenHelperFactory(passphrase), databaseKeyManager)`.
 - On exception, call `databaseKeyManager.markError(e.message ?: "Failed to initialize encrypted database", e)` and set `openHelperFactory = FailingOpenHelperFactory(e.message ?: "Encrypted database unavailable", e)`.
-- Build `Room.databaseBuilder(context, PennyWiseDatabase::class.java, PennyWiseDatabase.DATABASE_NAME).openHelperFactory(openHelperFactory).addMigrations(*PennyWiseDatabase.ALL_MIGRATIONS).addCallback(DatabaseCallback()).build()`. (Delete `Room.inMemoryDatabaseBuilder` and `PennyWiseDatabase.setInstance(database)`.)
+- Build `Room.databaseBuilder(context, MudalDatabase::class.java, MudalDatabase.DATABASE_NAME).openHelperFactory(openHelperFactory).addMigrations(*MudalDatabase.ALL_MIGRATIONS).addCallback(DatabaseCallback()).build()`. (Delete `Room.inMemoryDatabaseBuilder` and `MudalDatabase.setInstance(database)`.)
 
-- [ ] **Step 2: Harden `PennyWiseApplication.kt` against `DatabaseKeyException` during startup**
+- [ ] **Step 2: Harden `MudalApplication.kt` against `DatabaseKeyException` during startup**
 
-In `PennyWiseApplication.kt`:
+In `MudalApplication.kt`:
 - Wrap the `goalRepository.observeGoals()` and `categoryRepository.getAllCategories()` coroutine collectors in `try/catch (e: DatabaseKeyException)` (plus checking `databaseKeyManager.hasKeyError()`) so an open-time SQLCipher error detected by `KeyAwareOpenHelperFactory` logs cleanly and lets `MainActivity` display `DatabaseErrorScreen` without crashing the background coroutine.
 
 - [ ] **Step 3: Update `DatabaseErrorScreen.kt` and `MainActivity.kt` for staged Restore + Process Restart**
@@ -235,7 +235,7 @@ In `DatabaseErrorScreen.kt` & `strings.xml`:
 - Add optional `actionError: String? = null` parameter (default `null`) and `isWorking: Boolean = false` parameter so staging/copy failures display clearly inside the error banner and buttons disable while staging.
 
 In `MainActivity.kt`:
-- Inject `lateinit var database: PennyWiseDatabase`.
+- Inject `lateinit var database: MudalDatabase`.
 - Add `private fun stagedRestoreFile(): File = File(cacheDir, "pending_restore.json")`.
 - Add `private fun restartAppProcess()` using `packageManager.getLaunchIntentForPackage(packageName)` / `Intent.makeRestartActivityTask(componentName)`, `startActivity(...)`, `finishAffinity()`, `Runtime.getRuntime().exit(0)`.
 - On `onRestoreBackup(uri)`: in `lifecycleScope.launch(Dispatchers.IO)`, copy `contentResolver.openInputStream(uri)` into `stagedRestoreFile()` (or temp → rename); if `openInputStream` fails or throws, delete partial file and show error on `DatabaseErrorScreen` without calling `resetDatabaseAndKey()`. Once staged, switch to cleanup: run `runCatching { database.close() }`, `databaseKeyManager.resetDatabaseAndKey()`, and `restartAppProcess()`.
@@ -250,7 +250,7 @@ Expected: PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add app/src/main/java/com/pennywiseai/tracker/di/DatabaseModule.kt app/src/main/java/com/pennywiseai/tracker/data/database/PennyWiseDatabase.kt app/src/main/java/com/pennywiseai/tracker/MainActivity.kt app/src/main/java/com/pennywiseai/tracker/PennyWiseApplication.kt app/src/main/java/com/pennywiseai/tracker/ui/screens/database/DatabaseErrorScreen.kt app/src/main/res/values/strings.xml
+git add app/src/main/java/com/mudal/tracker/di/DatabaseModule.kt app/src/main/java/com/mudal/tracker/data/database/MudalDatabase.kt app/src/main/java/com/mudal/tracker/MainActivity.kt app/src/main/java/com/mudal/tracker/MudalApplication.kt app/src/main/java/com/mudal/tracker/ui/screens/database/DatabaseErrorScreen.kt app/src/main/res/values/strings.xml
 git commit -m "fix(db): remove in-memory fallback and restart cleanly on reset/restore"
 ```
 
@@ -280,7 +280,7 @@ In `.github/workflows/release.yml`:
 
 In `scripts/release.sh`:
 - Before bumping version (when `DRY_RUN != "true"`), run `./gradlew :parser-core:jvmTest :app:testDebugUnitTest` and abort on failure.
-- Remove local `clean` + `:parser-core:build` + `assembleRelease` + `gh release create` (and remove dead `--web` / `pennywise-web` deploy block), since pushing `v$NEXT_VERSION` triggers `.github/workflows/release.yml` to build, sign, hash, and publish.
+- Remove local `clean` + `:parser-core:build` + `assembleRelease` + `gh release create` (and remove dead `--web` / `mudal-web` deploy block), since pushing `v$NEXT_VERSION` triggers `.github/workflows/release.yml` to build, sign, hash, and publish.
 - Keep version bump, fastlane changelog generation (`fastlane/metadata/android/en-US/changelogs/${NEXT_CODE}.txt` + `default.txt`), commit, tag `v$NEXT_VERSION`, push `main` + `v$NEXT_VERSION`, and `--play` (fixing `app-standard-release.aab` → `app-release.aab`).
 
 In `init.sh`:

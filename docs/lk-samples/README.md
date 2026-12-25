@@ -1,4 +1,3 @@
-<!-- Mudal fork: new file in Mudal, a fork of PennyWise AI (AGPL-3.0-only), 2026-10-21 - see NOTICE. -->
 # LK samples — real bank SMS from the owner
 
 Real (masked) transaction SMS collected from the owner's phone, used to write

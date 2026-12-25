@@ -1,7 +1,7 @@
-# PennyWise Architecture Guide
+# Mudal Architecture Guide
 
 ## Overview
-PennyWise follows modern Android architecture guidelines with MVVM pattern, Clean Architecture principles, and Unidirectional Data Flow (UDF).
+Mudal follows modern Android architecture guidelines with MVVM pattern, Clean Architecture principles, and Unidirectional Data Flow (UDF).
 
 ## Core Architectural Principles
 
@@ -95,7 +95,7 @@ message to every candidate parser by content — see
 ## Module Structure
 ```
 app/
-├── src/main/java/com/pennywiseai/tracker/
+├── src/main/java/com/mudal/tracker/
 │   ├── presentation/            # Feature screens + ViewModels (home, accounts,
 │   │   │                        #   add, transactions, budgetgroups, categories,
 │   │   │                        #   subscriptions, loans, groups, paywall, share,
@@ -130,7 +130,7 @@ app/
 parser-core/                     # Bank SMS parsers (Kotlin Multiplatform)
 shared/                          # KMP code shared with iOS
 iosApp/                          # Swift iOS app
-pennywise-web/                   # Web deployment (Cloudflare Worker + server/)
+mudal-web/                   # Web deployment (Cloudflare Worker + server/)
 ```
 
 ## Data Flow Example

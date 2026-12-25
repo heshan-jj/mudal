@@ -1,8 +1,8 @@
-PennyWise is a private expense tracker and budget app that keeps your money — and your data — entirely on your device. No accounts. No cloud. No tracking. No ads.
+Mudal is a private expense tracker and budget app that keeps your money — and your data — entirely on your device. No accounts. No cloud. No tracking. No ads.
 
 Add expenses in seconds, import your bank statements, and watch a clean, categorized timeline of where your money goes — with budgets, trends, and insights that never leave your iPhone.
 
-Why PennyWise
+Why Mudal
 • 100% on-device & private — your data never leaves your phone
 • No sign-up, no accounts — open the app and start
 • Import statements — bring in Google Pay & PhonePe PDF statements
@@ -24,6 +24,6 @@ Private by design
 All processing happens on your device — no servers, no API calls, nothing leaving your phone. There are no accounts to create, and the full source is open (AGPL-3.0) so anyone can verify exactly what the app does.
 
 Free & open source
-PennyWise is completely free, with no ads and no in-app purchases. The full source is open (AGPL-3.0).
+Mudal is completely free, with no ads and no in-app purchases. The full source is open (AGPL-3.0).
 
-Download PennyWise for private, effortless expense tracking and budgeting.
+Download Mudal for private, effortless expense tracking and budgeting.

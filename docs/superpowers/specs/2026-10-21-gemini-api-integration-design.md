@@ -9,7 +9,7 @@
 ## 1. Intent and Why
 
 ### Context
-Mudal (formerly PennyWise AI) previously included an on-device Large Language Model subsystem powered by Google's LiteRT-LM runtime. This required users to download an ~1.6 GB `.litertlm` model file to device storage, consumed significant RAM/CPU on mobile devices, and introduced complex download state tracking, file integrity verification, and runtime crashes.
+Mudal (formerly Mudal) previously included an on-device Large Language Model subsystem powered by Google's LiteRT-LM runtime. This required users to download an ~1.6 GB `.litertlm` model file to device storage, consumed significant RAM/CPU on mobile devices, and introduced complex download state tracking, file integrity verification, and runtime crashes.
 
 ### Purpose
 Replace the local on-device LLM with the Google Gemini Cloud API using the **`gemini-3.5-flash-lite`** model. Users provide their own personal API key (free tier from Google AI Studio). This provides instant onboarding (no multi-gigabyte downloads), near-instant inference, advanced reasoning, and full function calling support while dramatically shrinking the app package and memory footprint.
@@ -25,7 +25,7 @@ Replace the local on-device LLM with the Google Gemini Cloud API using the **`ge
 4. **Settings Management**: In `SettingsScreen`, replace the 1.6 GB model download section with a Gemini API configuration section (view status, edit key, test connection, clear key).
 5. **Retain Existing Financial Capabilities**:
    - Monthly summary & spending context injected via system prompt (`AiContextRepository`).
-   - Function calling / Tool support (`PennyWiseTools`) for adding, updating, and deleting transactions with user confirmation cards.
+   - Function calling / Tool support (`MudalTools`) for adding, updating, and deleting transactions with user confirmation cards.
 6. **Clean Removal of LiteRT-LM**: Remove `ModelDownloader`, `libs.litertlm.android`, and local model verification logic.
 
 ### Non-Goals
@@ -80,7 +80,7 @@ flowchart TD
 ### 4.1 Data Storage, Security & Backup Portability
 *(Builder resolution)*:
 - **Storage**: Store the API key in `UserPreferencesRepository` using Android Jetpack DataStore preferences (`KEY_GEMINI_API_KEY`).
-- **Backup Exclusion**: Explicitly exclude the Gemini API key from `PennyWiseBackup` / JSON backup exports to ensure user API credentials are never written to unencrypted backup files or leaked when backups are transferred.
+- **Backup Exclusion**: Explicitly exclude the Gemini API key from `MudalBackup` / JSON backup exports to ensure user API credentials are never written to unencrypted backup files or leaked when backups are transferred.
 - **Readiness State**: `apiKeyConfigured` is a reactive Flow checking if `geminiApiKey?.isNotBlank() == true`. Users can open and read previous chat history offline. An explicit network error banner is shown if an active request fails due to no internet or an invalid key.
 
 ### 4.2 History Management & Sliding Window
@@ -90,7 +90,7 @@ flowchart TD
 
 ### 4.3 Tool Call & Mutation Contract
 *(Builder resolution)*:
-- **Tools Schema**: Export `PennyWiseTools` (`add_transaction`, `update_transaction`, `delete_transaction`, `month_summary`, `spending_by_category`) into Gemini's `tools` array (`functionDeclarations`).
+- **Tools Schema**: Export `MudalTools` (`add_transaction`, `update_transaction`, `delete_transaction`, `month_summary`, `spending_by_category`) into Gemini's `tools` array (`functionDeclarations`).
 - **Confirmation Interception**:
   - For mutations (`add_transaction`, `update_transaction`, `delete_transaction`): Gemini generates a `functionCall`. The app intercepts the call and posts a `PendingChatAction` confirmation card to `ChatViewModel`. Nothing is written to the database until the user explicitly taps "Confirm".
   - When the user confirms or dismisses, the app appends the resulting confirmation message (e.g. `"Added 1,500 LKR at Ceypetco (Fuel)."`) as a plain assistant message in the local Room DB. This preserves the existing Room schema without needing complex multi-turn functionResponse re-hydration across sessions.
@@ -109,9 +109,9 @@ flowchart TD
   - Shows current status (Configured / Missing Key), masked key preview (`AIzaSy...****`), and edit/clear dialog.
 
 ### 4.5 LiteRT Cleanup
-- Remove `com.pennywiseai.tracker.data.manager.ModelDownloader`.
+- Remove `com.mudal.tracker.data.manager.ModelDownloader`.
 - Remove `ModelRepository` or adapt it into `GeminiConfigRepository`.
-- In `pennywiseai-tracker/app/build.gradle.kts`: remove `libs.litertlm.android`.
+- In `mudal/app/build.gradle.kts`: remove `libs.litertlm.android`.
 - In `gradle/libs.versions.toml`: remove `litertlm` artifact references.
 
 ---

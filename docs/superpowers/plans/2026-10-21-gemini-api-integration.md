@@ -14,7 +14,7 @@
 - Target Gemini Model: `gemini-3.5-flash-lite`
 - Gemini API Endpoint: `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse&key=`
 - All database mutations from AI (`add_transaction`, `update_transaction`, `delete_transaction`) must require explicit user confirmation via UI cards; no automatic database writes.
-- User API key must remain strictly device-local and excluded from `PennyWiseBackup` / `PreferencesSnapshot`.
+- User API key must remain strictly device-local and excluded from `MudalBackup` / `PreferencesSnapshot`.
 - Sliding window of 20 messages for chat context to prevent excessive token/data usage.
 
 ## Review Focus
@@ -29,8 +29,8 @@
 ### Task 1: API Key Storage in UserPreferencesRepository & Backup Isolation
 
 **Files:**
-- Modify: `pennywiseai-tracker/app/src/main/java/com/pennywiseai/tracker/data/preferences/UserPreferencesRepository.kt`
-- Test: `pennywiseai-tracker/app/src/test/java/com/pennywiseai/tracker/data/preferences/UserPreferencesGeminiKeyTest.kt`
+- Modify: `mudal/app/src/main/java/com/mudal/tracker/data/preferences/UserPreferencesRepository.kt`
+- Test: `mudal/app/src/test/java/com/mudal/tracker/data/preferences/UserPreferencesGeminiKeyTest.kt`
 
 **Interfaces:**
 - Produces:
@@ -41,7 +41,7 @@
 - [ ] **Step 1: Write the failing test**
 
 ```kotlin
-package com.pennywiseai.tracker.data.preferences
+package com.mudal.tracker.data.preferences
 
 import android.content.Context
 import androidx.datastore.core.DataStore
@@ -86,7 +86,7 @@ class UserPreferencesGeminiKeyTest {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `.\gradlew.bat :app:testDebugUnitTest --tests "com.pennywiseai.tracker.data.preferences.UserPreferencesGeminiKeyTest"`
+Run: `.\gradlew.bat :app:testDebugUnitTest --tests "com.mudal.tracker.data.preferences.UserPreferencesGeminiKeyTest"`
 Expected: FAIL with compilation error (unresolved `geminiApiKey`, `updateGeminiApiKey`).
 
 - [ ] **Step 3: Implement `geminiApiKey` and `updateGeminiApiKey` in `UserPreferencesRepository.kt`**
@@ -118,13 +118,13 @@ suspend fun isGeminiApiKeyConfigured(): Boolean {
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `.\gradlew.bat :app:testDebugUnitTest --tests "com.pennywiseai.tracker.data.preferences.UserPreferencesGeminiKeyTest"`
+Run: `.\gradlew.bat :app:testDebugUnitTest --tests "com.mudal.tracker.data.preferences.UserPreferencesGeminiKeyTest"`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add app/src/main/java/com/pennywiseai/tracker/data/preferences/UserPreferencesRepository.kt app/src/test/java/com/pennywiseai/tracker/data/preferences/UserPreferencesGeminiKeyTest.kt
+git add app/src/main/java/com/mudal/tracker/data/preferences/UserPreferencesRepository.kt app/src/test/java/com/mudal/tracker/data/preferences/UserPreferencesGeminiKeyTest.kt
 git commit -m "feat(ai): add geminiApiKey preference storage and backup exclusion"
 ```
 
@@ -133,14 +133,14 @@ git commit -m "feat(ai): add geminiApiKey preference storage and backup exclusio
 ### Task 2: Gemini API Models, Tool Schema & SSE Streaming Client
 
 **Files:**
-- Create: `pennywiseai-tracker/app/src/main/java/com/pennywiseai/tracker/data/service/GeminiApiModels.kt`
-- Create: `pennywiseai-tracker/app/src/main/java/com/pennywiseai/tracker/data/service/GeminiLlmServiceImpl.kt`
-- Modify: `pennywiseai-tracker/app/src/main/java/com/pennywiseai/tracker/di/LlmModule.kt`
-- Test: `pennywiseai-tracker/app/src/test/java/com/pennywiseai/tracker/data/service/GeminiLlmServiceTest.kt`
+- Create: `mudal/app/src/main/java/com/mudal/tracker/data/service/GeminiApiModels.kt`
+- Create: `mudal/app/src/main/java/com/mudal/tracker/data/service/GeminiLlmServiceImpl.kt`
+- Modify: `mudal/app/src/main/java/com/mudal/tracker/di/LlmModule.kt`
+- Test: `mudal/app/src/test/java/com/mudal/tracker/data/service/GeminiLlmServiceTest.kt`
 
 **Interfaces:**
 - Consumes:
-  - `PennyWiseTools` schemas
+  - `MudalTools` schemas
   - `UserPreferencesRepository.geminiApiKey`
   - `LlmService` interface (`initialize`, `createConversation`, `sendMessageEvents`, `hasActiveConversation`, `reset`, `isInitialized`)
 - Produces:
@@ -149,9 +149,9 @@ git commit -m "feat(ai): add geminiApiKey preference storage and backup exclusio
 - [ ] **Step 1: Write the failing test**
 
 ```kotlin
-package com.pennywiseai.tracker.data.service
+package com.mudal.tracker.data.service
 
-import com.pennywiseai.tracker.domain.service.LlmEvent
+import com.mudal.tracker.domain.service.LlmEvent
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -200,7 +200,7 @@ class GeminiLlmServiceTest {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `.\gradlew.bat :app:testDebugUnitTest --tests "com.pennywiseai.tracker.data.service.GeminiLlmServiceTest"`
+Run: `.\gradlew.bat :app:testDebugUnitTest --tests "com.mudal.tracker.data.service.GeminiLlmServiceTest"`
 Expected: FAIL with compilation error (unresolved `GeminiLlmServiceImpl`).
 
 - [ ] **Step 3: Implement `GeminiApiModels.kt` and `GeminiLlmServiceImpl.kt`**
@@ -223,13 +223,13 @@ In `GeminiLlmServiceImpl.kt`:
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `.\gradlew.bat :app:testDebugUnitTest --tests "com.pennywiseai.tracker.data.service.GeminiLlmServiceTest"`
+Run: `.\gradlew.bat :app:testDebugUnitTest --tests "com.mudal.tracker.data.service.GeminiLlmServiceTest"`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add app/src/main/java/com/pennywiseai/tracker/data/service/GeminiApiModels.kt app/src/main/java/com/pennywiseai/tracker/data/service/GeminiLlmServiceImpl.kt app/src/main/java/com/pennywiseai/tracker/di/LlmModule.kt app/src/test/java/com/pennywiseai/tracker/data/service/GeminiLlmServiceTest.kt
+git add app/src/main/java/com/mudal/tracker/data/service/GeminiApiModels.kt app/src/main/java/com/mudal/tracker/data/service/GeminiLlmServiceImpl.kt app/src/main/java/com/mudal/tracker/di/LlmModule.kt app/src/test/java/com/mudal/tracker/data/service/GeminiLlmServiceTest.kt
 git commit -m "feat(ai): implement GeminiLlmServiceImpl for gemini-3.5-flash-lite"
 ```
 
@@ -238,8 +238,8 @@ git commit -m "feat(ai): implement GeminiLlmServiceImpl for gemini-3.5-flash-lit
 ### Task 3: LlmRepository Sliding Window & Tool Interception
 
 **Files:**
-- Modify: `pennywiseai-tracker/app/src/main/java/com/pennywiseai/tracker/data/repository/LlmRepository.kt`
-- Test: `pennywiseai-tracker/app/src/test/java/com/pennywiseai/tracker/data/repository/LlmRepositorySlidingWindowTest.kt`
+- Modify: `mudal/app/src/main/java/com/mudal/tracker/data/repository/LlmRepository.kt`
+- Test: `mudal/app/src/test/java/com/mudal/tracker/data/repository/LlmRepositorySlidingWindowTest.kt`
 
 **Interfaces:**
 - Consumes:
@@ -252,9 +252,9 @@ git commit -m "feat(ai): implement GeminiLlmServiceImpl for gemini-3.5-flash-lit
 - [ ] **Step 1: Write the failing test**
 
 ```kotlin
-package com.pennywiseai.tracker.data.repository
+package com.mudal.tracker.data.repository
 
-import com.pennywiseai.tracker.data.database.entity.ChatMessage
+import com.mudal.tracker.data.database.entity.ChatMessage
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -275,7 +275,7 @@ class LlmRepositorySlidingWindowTest {
 
 - [ ] **Step 2: Run test to verify it passes/fails**
 
-Run: `.\gradlew.bat :app:testDebugUnitTest --tests "com.pennywiseai.tracker.data.repository.LlmRepositorySlidingWindowTest"`
+Run: `.\gradlew.bat :app:testDebugUnitTest --tests "com.mudal.tracker.data.repository.LlmRepositorySlidingWindowTest"`
 Expected: PASS (verifies sliding window logic unit).
 
 - [ ] **Step 3: Update `LlmRepository.kt`**
@@ -285,17 +285,17 @@ Expected: PASS (verifies sliding window logic unit).
 - In `sendMessageStream()`:
   - Remove token count throwing `"Chat memory is full. Please clear the chat to continue."`.
   - Slice history with `takeLast(20)` when feeding `llmService.createConversation()`.
-  - Retain tool call interception (`PennyWiseTools.ADD_TRANSACTION`, `DELETE_TRANSACTION`, `UPDATE_TRANSACTION`) producing `PendingChatAction`.
+  - Retain tool call interception (`MudalTools.ADD_TRANSACTION`, `DELETE_TRANSACTION`, `UPDATE_TRANSACTION`) producing `PendingChatAction`.
 
 - [ ] **Step 4: Run unit tests to verify repository behavior**
 
-Run: `.\gradlew.bat :app:testDebugUnitTest --tests "com.pennywiseai.tracker.data.repository.*"`
+Run: `.\gradlew.bat :app:testDebugUnitTest --tests "com.mudal.tracker.data.repository.*"`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add app/src/main/java/com/pennywiseai/tracker/data/repository/LlmRepository.kt app/src/test/java/com/pennywiseai/tracker/data/repository/LlmRepositorySlidingWindowTest.kt
+git add app/src/main/java/com/mudal/tracker/data/repository/LlmRepository.kt app/src/test/java/com/mudal/tracker/data/repository/LlmRepositorySlidingWindowTest.kt
 git commit -m "feat(ai): update LlmRepository with 20-message sliding window and Gemini key check"
 ```
 
@@ -304,8 +304,8 @@ git commit -m "feat(ai): update LlmRepository with 20-message sliding window and
 ### Task 4: UI: ChatScreen Gemini Setup Card & ViewModel Updates
 
 **Files:**
-- Modify: `pennywiseai-tracker/app/src/main/java/com/pennywiseai/tracker/ui/screens/chat/ChatViewModel.kt`
-- Modify: `pennywiseai-tracker/app/src/main/java/com/pennywiseai/tracker/ui/screens/chat/ChatScreen.kt`
+- Modify: `mudal/app/src/main/java/com/mudal/tracker/ui/screens/chat/ChatViewModel.kt`
+- Modify: `mudal/app/src/main/java/com/mudal/tracker/ui/screens/chat/ChatScreen.kt`
 - Test: Verify compilation and UI state logic in `ChatViewModelTest.kt`
 
 **Interfaces:**
@@ -351,7 +351,7 @@ Expected: SUCCESS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add app/src/main/java/com/pennywiseai/tracker/ui/screens/chat/ChatViewModel.kt app/src/main/java/com/pennywiseai/tracker/ui/screens/chat/ChatScreen.kt
+git add app/src/main/java/com/mudal/tracker/ui/screens/chat/ChatViewModel.kt app/src/main/java/com/mudal/tracker/ui/screens/chat/ChatScreen.kt
 git commit -m "feat(ui): add Gemini API key setup card to ChatScreen and drop download UI"
 ```
 
@@ -360,8 +360,8 @@ git commit -m "feat(ui): add Gemini API key setup card to ChatScreen and drop do
 ### Task 5: UI: SettingsScreen Gemini Configuration Card
 
 **Files:**
-- Modify: `pennywiseai-tracker/app/src/main/java/com/pennywiseai/tracker/ui/screens/settings/SettingsViewModel.kt`
-- Modify: `pennywiseai-tracker/app/src/main/java/com/pennywiseai/tracker/ui/screens/settings/SettingsScreen.kt`
+- Modify: `mudal/app/src/main/java/com/mudal/tracker/ui/screens/settings/SettingsViewModel.kt`
+- Modify: `mudal/app/src/main/java/com/mudal/tracker/ui/screens/settings/SettingsScreen.kt`
 
 **Interfaces:**
 - Consumes:
@@ -390,7 +390,7 @@ Expected: SUCCESS.
 - [ ] **Step 4: Commit**
 
 ```bash
-git add app/src/main/java/com/pennywiseai/tracker/ui/screens/settings/SettingsViewModel.kt app/src/main/java/com/pennywiseai/tracker/ui/screens/settings/SettingsScreen.kt
+git add app/src/main/java/com/mudal/tracker/ui/screens/settings/SettingsViewModel.kt app/src/main/java/com/mudal/tracker/ui/screens/settings/SettingsScreen.kt
 git commit -m "feat(ui): replace model download settings with Gemini API key management"
 ```
 
@@ -399,11 +399,11 @@ git commit -m "feat(ui): replace model download settings with Gemini API key man
 ### Task 6: Cleanup: Removal of LiteRT-LM & ModelDownloader
 
 **Files:**
-- Delete: `pennywiseai-tracker/app/src/main/java/com/pennywiseai/tracker/data/manager/ModelDownloader.kt`
-- Delete: `pennywiseai-tracker/app/src/main/java/com/pennywiseai/tracker/data/repository/ModelRepository.kt`
-- Delete: `pennywiseai-tracker/app/src/main/java/com/pennywiseai/tracker/data/service/LlmServiceImpl.kt`
-- Modify: `pennywiseai-tracker/app/build.gradle.kts` (remove `libs.litertlm.android`)
-- Modify: `pennywiseai-tracker/gradle/libs.versions.toml` (remove `litertlm`)
+- Delete: `mudal/app/src/main/java/com/mudal/tracker/data/manager/ModelDownloader.kt`
+- Delete: `mudal/app/src/main/java/com/mudal/tracker/data/repository/ModelRepository.kt`
+- Delete: `mudal/app/src/main/java/com/mudal/tracker/data/service/LlmServiceImpl.kt`
+- Modify: `mudal/app/build.gradle.kts` (remove `libs.litertlm.android`)
+- Modify: `mudal/gradle/libs.versions.toml` (remove `litertlm`)
 
 - [ ] **Step 1: Remove legacy files and dependencies**
 

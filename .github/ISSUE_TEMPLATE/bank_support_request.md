@@ -1,4 +1,3 @@
-<!-- Mudal fork: modified from PennyWise AI (AGPL-3.0-only) on 2026-10-21 - see NOTICE. -->
 ---
 name: Bank Support Request
 about: Request support for a new Sri Lankan bank, or report SMS that Mudal fails to parse

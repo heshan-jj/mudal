@@ -8,24 +8,24 @@
 
 ---
 
-### Task 1: Legacy upgrade cleanup in `UserPreferencesRepository` & `PennyWiseApplication` (TDD)
+### Task 1: Legacy upgrade cleanup in `UserPreferencesRepository` & `MudalApplication` (TDD)
 
 **Files:**
-- Create: `app/src/test/java/com/pennywiseai/tracker/data/preferences/LegacyFolderBackupCleanupTest.kt`
-- Modify: `app/src/main/java/com/pennywiseai/tracker/data/preferences/UserPreferencesRepository.kt`
-- Modify: `app/src/main/java/com/pennywiseai/tracker/PennyWiseApplication.kt`
+- Create: `app/src/test/java/com/mudal/tracker/data/preferences/LegacyFolderBackupCleanupTest.kt`
+- Modify: `app/src/main/java/com/mudal/tracker/data/preferences/UserPreferencesRepository.kt`
+- Modify: `app/src/main/java/com/mudal/tracker/MudalApplication.kt`
 
 1. Write failing test `LegacyFolderBackupCleanupTest`:
    - Seeds `InMemoryDataStore` with all 4 legacy keys (`scheduled_folder_backup_enabled`, `scheduled_folder_backup_tree_uri`, `scheduled_folder_backup_last_timestamp`, `folder_backup_include_receipts`) plus an unrelated key (`export_include_receipts = false`).
    - Calls `repo.clearLegacyScheduledFolderBackup()`.
    - Asserts it returns the stored tree URI string, deletes all 4 legacy keys, and leaves `export_include_receipts` untouched.
    - Verifies calling `clearLegacyScheduledFolderBackup()` when no legacy keys are present returns `null` without error.
-2. Run `:app:testDebugUnitTest --tests "com.pennywiseai.tracker.data.preferences.LegacyFolderBackupCleanupTest"` -> observe RED (`clearLegacyScheduledFolderBackup` unresolved).
+2. Run `:app:testDebugUnitTest --tests "com.mudal.tracker.data.preferences.LegacyFolderBackupCleanupTest"` -> observe RED (`clearLegacyScheduledFolderBackup` unresolved).
 3. Implement `clearLegacyScheduledFolderBackup(): String?` in `UserPreferencesRepository.kt` (matching `InMemoryDataStore` / `activeDataStore` usage) and remove the four `scheduledFolderBackup*` / `folderBackupIncludeReceipts` flows, getters, setters, and `PreferencesKeys` entries.
-4. Update `PennyWiseApplication.kt`:
+4. Update `MudalApplication.kt`:
    - Remove `@Inject lateinit var scheduledFolderBackupScheduler`.
    - Replace the startup re-arm block with an idempotent cleanup in `applicationScope.launch`:
-     - `WorkManager.getInstance(this@PennyWiseApplication).cancelUniqueWork(LEGACY_SCHEDULED_FOLDER_BACKUP_WORK_NAME)` (`"scheduled_folder_backup"`).
+     - `WorkManager.getInstance(this@MudalApplication).cancelUniqueWork(LEGACY_SCHEDULED_FOLDER_BACKUP_WORK_NAME)` (`"scheduled_folder_backup"`).
      - Call `userPreferencesRepository.clearLegacyScheduledFolderBackup()`, and if non-null, parse `Uri` and best-effort call `contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)` inside `runCatching`.
 5. Run `LegacyFolderBackupCleanupTest` -> observe GREEN (note: don't run full compile yet until Task 2 & Task 3 remove callers of deleted `UserPreferencesRepository` methods).
 
@@ -34,25 +34,25 @@
 ### Task 2: Delete scheduled folder backup workers/writers/constants & `exportBackupBytes`
 
 **Files:**
-- Delete: `app/src/main/java/com/pennywiseai/tracker/backup/folder/FolderBackupWriter.kt`
-- Delete: `app/src/main/java/com/pennywiseai/tracker/backup/folder/ScheduledFolderBackupConstants.kt`
-- Delete: `app/src/main/java/com/pennywiseai/tracker/backup/folder/ScheduledFolderBackupScheduler.kt`
-- Delete: `app/src/main/java/com/pennywiseai/tracker/worker/ScheduledFolderBackupWorker.kt`
-- Delete: `app/src/test/java/com/pennywiseai/tracker/backup/folder/ScheduledFolderBackupSchedulerTest.kt`
-- Modify: `app/src/main/java/com/pennywiseai/tracker/data/backup/BackupExporter.kt`
-- Modify: `app/src/main/java/com/pennywiseai/tracker/data/backup/BackupModels.kt`
+- Delete: `app/src/main/java/com/mudal/tracker/backup/folder/FolderBackupWriter.kt`
+- Delete: `app/src/main/java/com/mudal/tracker/backup/folder/ScheduledFolderBackupConstants.kt`
+- Delete: `app/src/main/java/com/mudal/tracker/backup/folder/ScheduledFolderBackupScheduler.kt`
+- Delete: `app/src/main/java/com/mudal/tracker/worker/ScheduledFolderBackupWorker.kt`
+- Delete: `app/src/test/java/com/mudal/tracker/backup/folder/ScheduledFolderBackupSchedulerTest.kt`
+- Modify: `app/src/main/java/com/mudal/tracker/data/backup/BackupExporter.kt`
+- Modify: `app/src/main/java/com/mudal/tracker/data/backup/BackupModels.kt`
 
 1. Delete the 5 scheduled-folder-backup files listed above.
 2. In `BackupExporter.kt`, remove `exportBackupBytes(...)` and unused `encodeToString` import.
-3. In `BackupModels.kt`, remove `ExportBytesResult`. Leave `PennyWiseBackup`, `DatabaseSnapshot`, `PreferencesSnapshot`, and all defaulted model fields untouched so `BackupSchemaGuardTest` and `BackupModelsTest` stay intact.
+3. In `BackupModels.kt`, remove `ExportBytesResult`. Leave `MudalBackup`, `DatabaseSnapshot`, `PreferencesSnapshot`, and all defaulted model fields untouched so `BackupSchemaGuardTest` and `BackupModelsTest` stay intact.
 
 ---
 
 ### Task 3: Remove folder-backup UI, ViewModel logic, and localized strings
 
 **Files:**
-- Modify: `app/src/main/java/com/pennywiseai/tracker/ui/screens/settings/SettingsViewModel.kt`
-- Modify: `app/src/main/java/com/pennywiseai/tracker/ui/screens/settings/SettingsScreen.kt`
+- Modify: `app/src/main/java/com/mudal/tracker/ui/screens/settings/SettingsViewModel.kt`
+- Modify: `app/src/main/java/com/mudal/tracker/ui/screens/settings/SettingsScreen.kt`
 - Modify: all 14 `app/src/main/res/values*/strings_settings.xml` files
 
 1. In `SettingsViewModel.kt`:
@@ -84,7 +84,7 @@
    - `settings_folder_not_writable`
    - `settings_folder_backup_saved`
    - `settings_folder_backup_enabled`
-4. Verify no orphaned references remain with `git grep`, then run `:app:testDebugUnitTest --tests "com.pennywiseai.tracker.data.preferences.LegacyFolderBackupCleanupTest"` and `./init.sh`.
+4. Verify no orphaned references remain with `git grep`, then run `:app:testDebugUnitTest --tests "com.mudal.tracker.data.preferences.LegacyFolderBackupCleanupTest"` and `./init.sh`.
 
 ---
 

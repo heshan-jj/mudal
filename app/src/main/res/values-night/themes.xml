@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Mudal fork: modified from PennyWise AI (AGPL-3.0-only) on 2026-10-22 - see NOTICE. -->
 <resources>
     <!-- Base dark theme -->
-    <style name="Theme.Pennywisecompose" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.MudalCompose" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/mudal_dark_background</item>
     </style>
 
@@ -18,6 +17,6 @@
         <item name="windowSplashScreenAnimationDuration">1000</item>
 
         <!-- Set the theme to use after splash screen -->
-        <item name="postSplashScreenTheme">@style/Theme.Pennywisecompose</item>
+        <item name="postSplashScreenTheme">@style/Theme.MudalCompose</item>
     </style>
 </resources>

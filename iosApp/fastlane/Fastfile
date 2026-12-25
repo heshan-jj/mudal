@@ -15,10 +15,10 @@ platform :ios do
   desc "Create the App Store Connect app record (one-time)"
   lane :create_app do
     produce(
-      app_identifier: "com.pennywiseai.iosApp",
-      app_name: "PennyWise AI",
+      app_identifier: "com.mudal.iosApp",
+      app_name: "Mudal",
       language: "English (U.S.)",
-      sku: "pennywise-ios-001",
+      sku: "mudal-ios-001",
       team_id: "F9FY44V4RR",
       api_key: asc_key
     )
@@ -32,7 +32,7 @@ platform :ios do
       configuration: "Release",
       export_method: "app-store",
       output_directory: "build",
-      output_name: "PennyWise.ipa",
+      output_name: "Mudal.ipa",
       xcargs: "-allowProvisioningUpdates"
     )
     upload_to_testflight(
@@ -45,7 +45,7 @@ platform :ios do
   lane :metadata do
     deliver(
       api_key: asc_key,
-      app_identifier: "com.pennywiseai.iosApp",
+      app_identifier: "com.mudal.iosApp",
       skip_binary_upload: true,
       skip_metadata: true,
       overwrite_screenshots: true,
@@ -62,7 +62,7 @@ platform :ios do
       filepath: File.expand_path("../../secrets/AuthKey_#{ENV.fetch('ASC_KEY_ID')}.p8", __dir__)
     )
     Spaceship::ConnectAPI.token = token
-    app = Spaceship::ConnectAPI::App.find("com.pennywiseai.iosApp")
+    app = Spaceship::ConnectAPI::App.find("com.mudal.iosApp")
     UI.message("APP #{app.name} id=#{app.id}")
     editable = app.get_edit_app_store_version
     UI.message("EDIT_VERSION #{editable&.version_string} state=#{editable&.app_store_state}")
@@ -90,7 +90,7 @@ platform :ios do
       filepath: File.expand_path("../../secrets/AuthKey_#{ENV.fetch('ASC_KEY_ID')}.p8", __dir__)
     )
     Spaceship::ConnectAPI.token = token
-    app = Spaceship::ConnectAPI::App.find("com.pennywiseai.iosApp")
+    app = Spaceship::ConnectAPI::App.find("com.mudal.iosApp")
     builds = Spaceship::ConnectAPI::Build.all(app_id: app.id)
     builds.first(5).each do |b|
       UI.message("BUILD version=#{b.version} state=#{b.processing_state} uploaded=#{b.uploaded_date}")
@@ -101,7 +101,7 @@ platform :ios do
   lane :release do |options|
     deliver(
       api_key: asc_key,
-      app_identifier: "com.pennywiseai.iosApp",
+      app_identifier: "com.mudal.iosApp",
       app_version: options[:version],
       build_number: options[:build],
       submit_for_review: true,
@@ -126,7 +126,7 @@ platform :ios do
       filepath: File.expand_path("../../secrets/AuthKey_#{ENV.fetch('ASC_KEY_ID')}.p8", __dir__)
     )
     Spaceship::ConnectAPI.token = token
-    app = Spaceship::ConnectAPI::App.find("com.pennywiseai.iosApp")
+    app = Spaceship::ConnectAPI::App.find("com.mudal.iosApp")
     subs = Spaceship::ConnectAPI.get_review_submissions(app_id: app.id).to_models
     cancellable = %w[UNRESOLVED_ISSUES WAITING_FOR_REVIEW IN_REVIEW]
     subs.each do |s|
@@ -148,7 +148,7 @@ platform :ios do
       filepath: File.expand_path("../../secrets/AuthKey_#{ENV.fetch('ASC_KEY_ID')}.p8", __dir__)
     )
     Spaceship::ConnectAPI.token = token
-    app = Spaceship::ConnectAPI::App.find("com.pennywiseai.iosApp")
+    app = Spaceship::ConnectAPI::App.find("com.mudal.iosApp")
     editable = app.get_edit_app_store_version(includes: "build")
     UI.user_error!("No editable version") unless editable
     build = editable.build rescue nil
@@ -182,7 +182,7 @@ platform :ios do
       filepath: File.expand_path("../../secrets/AuthKey_#{ENV.fetch('ASC_KEY_ID')}.p8", __dir__)
     )
     Spaceship::ConnectAPI.token = token
-    app = Spaceship::ConnectAPI::App.find("com.pennywiseai.iosApp")
+    app = Spaceship::ConnectAPI::App.find("com.mudal.iosApp")
     subs = Spaceship::ConnectAPI.get_review_submissions(app_id: app.id).to_models
     subs.each do |s|
       items = (Spaceship::ConnectAPI.get_review_submission_items(review_submission_id: s.id).to_models rescue [])
@@ -206,7 +206,7 @@ platform :ios do
       filepath: File.expand_path("../../secrets/AuthKey_#{ENV.fetch('ASC_KEY_ID')}.p8", __dir__)
     )
     Spaceship::ConnectAPI.token = token
-    app = Spaceship::ConnectAPI::App.find("com.pennywiseai.iosApp")
+    app = Spaceship::ConnectAPI::App.find("com.mudal.iosApp")
     subs = Spaceship::ConnectAPI.get_review_submissions(app_id: app.id).to_models
     subs.each do |s|
       items = (Spaceship::ConnectAPI.get_review_submission_items(review_submission_id: s.id).to_models rescue [])
@@ -223,7 +223,7 @@ platform :ios do
   lane :resubmit_metadata do
     deliver(
       api_key: asc_key,
-      app_identifier: "com.pennywiseai.iosApp",
+      app_identifier: "com.mudal.iosApp",
       submit_for_review: true,
       skip_binary_upload: true,
       skip_screenshots: true,
@@ -243,7 +243,7 @@ platform :ios do
   lane :submit do
     deliver(
       api_key: asc_key,
-      app_identifier: "com.pennywiseai.iosApp",
+      app_identifier: "com.mudal.iosApp",
       submit_for_review: true,
       skip_binary_upload: true,
       skip_screenshots: true,

@@ -21,13 +21,13 @@ Make Mudal's recurring bills, recurring templates, and internal transfers accura
 
 ### 1. Database Schema, Migration (`67 -> 68`), Backup & Lifecycle Integrity
 
-- **`TransactionEntity`** (`app/src/main/java/com/pennywiseai/tracker/data/database/entity/TransactionEntity.kt`):
+- **`TransactionEntity`** (`app/src/main/java/com/mudal/tracker/data/database/entity/TransactionEntity.kt`):
   - Add two nullable, Kotlin-defaulted, Room-defaulted fields with non-unique indices:
     - `@ColumnInfo(name = "subscription_id", defaultValue = "NULL") val subscriptionId: Long? = null`
     - `@ColumnInfo(name = "recurring_template_id", defaultValue = "NULL") val recurringTemplateId: Long? = null`
   - Add `Index(value = ["subscription_id"])` and `Index(value = ["recurring_template_id"])` in `@Entity(indices = [...])`.
   - Kotlin `= null` defaults keep `BackupSchemaGuardTest` (`KNOWN_REQUIRED_ENTITY_FIELDS`) and `v1.x` backup compatibility intact.
-- **`PennyWiseDatabase`**:
+- **`MudalDatabase`**:
   - Bump `SCHEMA_VERSION = 68` and add `AutoMigration(from = 67, to = 68)`. Commit generated `app/schemas/.../68.json`.
 - **Migration Test (`Migration67To68Test`):**
   - Android instrumentation test using `MigrationTestHelper` validating v67 rows migrate cleanly to v68 with `NULL` link columns and indices created (run on attached `Pixel_8(AVD) - 17`, noting SQLite 3.18 / API 26 compatibility check).

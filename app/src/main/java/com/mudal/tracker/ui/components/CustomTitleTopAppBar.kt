@@ -1,0 +1,413 @@
+package com.mudal.tracker.ui.components
+
+import android.os.Build
+import androidx.compose.animation.ExperimentalAnimationApi
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import com.mudal.tracker.R
+import com.mudal.tracker.ui.theme.Dimensions
+import com.mudal.tracker.ui.theme.Spacing
+import com.mudal.tracker.ui.effects.BlurredAnimatedVisibility
+import com.mudal.tracker.ui.effects.LocalBlurEffects
+import dev.chrisbanes.haze.ExperimentalHazeApi
+import dev.chrisbanes.haze.HazeDefaults
+import dev.chrisbanes.haze.HazeDefaults.tint
+import dev.chrisbanes.haze.HazeEffectScope
+import dev.chrisbanes.haze.HazeProgressive
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeEffect
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalAnimationApi::class)
+@Composable
+fun CustomTitleTopAppBar(
+    modifier: Modifier = Modifier,
+    scrollBehaviorSmall: TopAppBarScrollBehavior,
+    scrollBehaviorLarge: TopAppBarScrollBehavior,
+    title: String,
+    isHomeScreen: Boolean = false,
+    hasBackButton: Boolean = false,
+    actionContent: @Composable () -> Unit = {},
+    navigationContent: @Composable () -> Unit = {},
+    extraInfoCard: @Composable () -> Unit = {},
+    userName: String = "",
+    profileImageUri: String? = null,
+    profileBackgroundColor: Int = 0,
+    hazeState: HazeState = HazeState(),
+    blurEffects: Boolean = LocalBlurEffects.current
+) {
+    val collapsedFraction = scrollBehaviorLarge.state.collapsedFraction
+
+    // LargeTopAppBar — only when we have a separate large behavior
+    if (scrollBehaviorLarge != scrollBehaviorSmall) {
+        LargerTopAppBar(
+            scrollBehaviorLarge = scrollBehaviorLarge,
+            title = title,
+            isHomeScreen = isHomeScreen,
+            hasBackButton = hasBackButton,
+            collapsedFraction = collapsedFraction,
+            actionContent = actionContent,
+            navigationContent = navigationContent,
+            extraInfoCard = extraInfoCard,
+            hazeState = hazeState,
+            blurEffects = blurEffects,
+            themeColors = MaterialTheme.colorScheme
+        )
+    }
+
+    // Regular TopAppBar — fades in as LargeTopAppBar collapses
+    RegularTopAppBar(
+        scrollBehaviorSmall = scrollBehaviorSmall,
+        title = title,
+        isHomeScreen = isHomeScreen,
+        hasBackButton = hasBackButton,
+        actionContent = actionContent,
+        navigationContent = navigationContent,
+        userName = userName,
+        profileImageUri = profileImageUri,
+        profileBackgroundColor = profileBackgroundColor,
+        collapsedFraction = if (scrollBehaviorLarge != scrollBehaviorSmall) collapsedFraction else 1f,
+        modifier = modifier,
+        hazeState = hazeState,
+        blurEffects = blurEffects
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalHazeApi::class)
+@Composable
+private fun LargerTopAppBar(
+    modifier: Modifier = Modifier,
+    scrollBehaviorLarge: TopAppBarScrollBehavior,
+    title: String,
+    isHomeScreen: Boolean,
+    hasBackButton: Boolean = false,
+    collapsedFraction: Float,
+    extraInfoCard: @Composable () -> Unit = {},
+    actionContent: @Composable () -> Unit = {},
+    navigationContent: @Composable () -> Unit = {},
+    hazeState: HazeState,
+    blurEffects: Boolean = true,
+    themeColors: ColorScheme,
+) {
+    LargeTopAppBar(
+        title = {
+            TitleForLargeTopAppBar(
+                title = title,
+                isHomeScreen = isHomeScreen,
+                modifier = modifier,
+                extraInfoCard = extraInfoCard,
+            )
+        },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = Color.Transparent,
+            scrolledContainerColor = Color.Transparent
+        ),
+        navigationIcon = {
+            BlurredAnimatedVisibility(
+                visible = hasBackButton && !isHomeScreen,
+                enter = fadeIn() + scaleIn(),
+                exit = fadeOut() + scaleOut()
+            ) {
+                navigationContent()
+            }
+        },
+        actions = {
+            BlurredAnimatedVisibility(
+                visible = !isHomeScreen,
+                enter = fadeIn() + scaleIn(),
+                exit = fadeOut() + scaleOut()
+            ) {
+                // Lay multiple actions (e.g. Edit + overflow) out horizontally. The
+                // visibility wrapper renders into a Box, not a RowScope, so without
+                // this Row the icons stack on top of each other in the expanded bar.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    actionContent()
+                }
+            }
+        },
+        collapsedHeight = TopAppBarDefaults.LargeAppBarCollapsedHeight,
+        expandedHeight = if (isHomeScreen) 150.dp else 110.dp,
+        windowInsets = WindowInsets(0.dp),
+        scrollBehavior = scrollBehaviorLarge,
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (blurEffects) Modifier.hazeEffect(
+                    state = hazeState,
+                    block = fun HazeEffectScope.() {
+                        style = HazeDefaults.style(
+                            backgroundColor = Color.Transparent,
+                            tint = tint(backgroundColor),
+                            blurRadius = 10.dp,
+                            noiseFactor = -1f,
+                        )
+                        progressive =
+                            HazeProgressive.verticalGradient(startIntensity = 1f, endIntensity = 0f)
+                    }
+                ) else Modifier
+            )
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        themeColors.background,
+                        Color.Transparent
+                    )
+                )
+            )
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .alpha(1f - collapsedFraction)
+    )
+}
+
+@Composable
+private fun TitleForLargeTopAppBar(
+    modifier: Modifier = Modifier,
+    title: String,
+    isHomeScreen: Boolean,
+    extraInfoCard: @Composable () -> Unit = {},
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+    ) {
+        BlurredAnimatedVisibility(
+            visible = !isHomeScreen,
+            enter = fadeIn() + scaleIn(),
+            exit = fadeOut() + scaleOut()
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineMedium,
+                textAlign = TextAlign.Start,
+                modifier = modifier
+                    .fillMaxWidth()
+                    .padding(start = Spacing.smd)
+            )
+        }
+        extraInfoCard()
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalHazeApi::class)
+@Composable
+private fun RegularTopAppBar(
+    modifier: Modifier = Modifier,
+    scrollBehaviorSmall: TopAppBarScrollBehavior,
+    title: String,
+    isHomeScreen: Boolean,
+    hasBackButton: Boolean = false,
+    actionContent: @Composable () -> Unit = {},
+    navigationContent: @Composable () -> Unit = {},
+    userName: String = "",
+    profileImageUri: String? = null,
+    profileBackgroundColor: Int = 0,
+    collapsedFraction: Float,
+    hazeState: HazeState,
+    blurEffects: Boolean = true
+) {
+    BlurredAnimatedVisibility(
+        visible = collapsedFraction > 0.01f,
+        enter = fadeIn(),
+        exit = fadeOut()
+    ) {
+        val barColors = TopAppBarDefaults.topAppBarColors(
+            containerColor = Color.Transparent,
+            scrolledContainerColor = Color.Transparent
+        )
+        val navigationIcon: @Composable () -> Unit = {
+            BlurredAnimatedVisibility(
+                visible = hasBackButton,
+                enter = fadeIn() + scaleIn(),
+                exit = fadeOut() + scaleOut()
+            ) {
+                navigationContent()
+            }
+        }
+        val barModifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (blurEffects) Modifier.hazeEffect(
+                    state = hazeState,
+                    block = fun HazeEffectScope.() {
+                        style = HazeDefaults.style(
+                            backgroundColor = Color.Transparent,
+                            blurRadius = 10.dp,
+                            noiseFactor = -1f,
+                        )
+                        progressive =
+                            HazeProgressive.verticalGradient(startIntensity = 1f, endIntensity = 0f)
+                    }
+                ) else Modifier
+            )
+            .background(
+                // The fade relies on the blur to hide what scrolls under it. Without
+                // blur (Android 11 and older, or turned off) content showed sharp
+                // behind the back button and title, so the bar is opaque there.
+                if (blurEffects && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            MaterialTheme.colorScheme.background,
+                            Color.Transparent
+                        )
+                    )
+                } else {
+                    SolidColor(MaterialTheme.colorScheme.background)
+                }
+            )
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .alpha(collapsedFraction)
+
+        if (isHomeScreen) {
+            // Home's "title" is an avatar next to a name — it belongs at the
+            // start, so this one stays a plain (start-aligned) app bar.
+            TopAppBar(
+                title = {
+                    HomeBarTitle(
+                        userName = userName,
+                        profileImageUri = profileImageUri,
+                        profileBackgroundColor = profileBackgroundColor,
+                    )
+                },
+                colors = barColors,
+                navigationIcon = navigationIcon,
+                actions = { actionContent() },
+                scrollBehavior = scrollBehaviorSmall,
+                windowInsets = WindowInsets(0.dp),
+                modifier = barModifier
+            )
+        } else {
+            // CenterAlignedTopAppBar centres against the *bar*, not against
+            // whatever is left over beside the navigation icon. This used to
+            // be a hand-rolled -26dp nudge applied only when the caller
+            // claimed to have no action button — so the nine screens that
+            // claimed an action button while rendering none ended up with the
+            // title visibly off to the right.
+            CenterAlignedTopAppBar(
+                title = {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleLarge,
+                        textAlign = TextAlign.Center,
+                    )
+                },
+                colors = barColors,
+                navigationIcon = navigationIcon,
+                actions = { actionContent() },
+                scrollBehavior = scrollBehaviorSmall,
+                windowInsets = WindowInsets(0.dp),
+                modifier = barModifier
+            )
+        }
+    }
+}
+
+/** Home's start-aligned title: avatar plus the user's name. */
+@Composable
+private fun HomeBarTitle(
+    userName: String,
+    profileImageUri: String?,
+    profileBackgroundColor: Int,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(start = Spacing.xs)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(Dimensions.Icon.large)
+                .clip(CircleShape)
+                .background(
+                    if (profileBackgroundColor != 0) Color(profileBackgroundColor)
+                    else MaterialTheme.colorScheme.primaryContainer
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            val avatarResId = profileImageUri?.let { AvatarHelper.resolveAvatarDrawable(it) }
+            if (avatarResId != null) {
+                Image(
+                    painter = painterResource(id = avatarResId),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            } else if (profileImageUri != null) {
+                AsyncImage(
+                    model = profileImageUri,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                val initials = remember(userName) {
+                    val parts = userName.trim().split("\\s+".toRegex())
+                    if (parts.size >= 2) {
+                        "${parts.first().first()}${parts.last().first()}".uppercase()
+                    } else {
+                        userName.trim().take(2).uppercase()
+                    }
+                }
+                Text(
+                    text = initials,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+        }
+        Spacer(modifier = Modifier.width(Spacing.smd))
+        Text(
+            text = userName.ifBlank { "Mudal" },
+            style = MaterialTheme.typography.titleLarge,
+            textAlign = TextAlign.Start,
+        )
+    }
+}

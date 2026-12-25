@@ -40,7 +40,7 @@ struct MainTabView: View {
                 TabView(selection: $selectedTab) {
                     NavigationStack {
                         HomeScreen(onSeeAllTransactions: { selectedTab = .transactions })
-                            .navigationTitle("PennyWise")
+                            .navigationTitle("Mudal")
                     }
                     .tabItem {
                         Label(AppTab.home.rawValue, systemImage: AppTab.home.icon)
@@ -48,7 +48,7 @@ struct MainTabView: View {
                     .tag(AppTab.home)
 
                     NavigationStack {
-                        TransactionListView(facade: PennyWiseSharedFacade.companion.shared)
+                        TransactionListView(facade: MudalSharedFacade.companion.shared)
                     }
                     .tabItem {
                         Label(AppTab.transactions.rawValue, systemImage: AppTab.transactions.icon)
@@ -72,7 +72,7 @@ struct MainTabView: View {
                     .tag(AppTab.settings)
                 }
                 .tint(themeManager.accentColor)
-                // Quick add from the pennywise://add deep link, so it works
+                // Quick add from the mudal://add deep link, so it works
                 // whichever tab is showing. Gated on the app lock: a sheet
                 // would otherwise draw over the lock screen.
                 .sheet(isPresented: Binding(
@@ -80,7 +80,7 @@ struct MainTabView: View {
                     set: { showQuickAdd = $0 }
                 )) {
                     NavigationStack {
-                        AddEditTransactionView(facade: PennyWiseSharedFacade.companion.shared)
+                        AddEditTransactionView(facade: MudalSharedFacade.companion.shared)
                     }
                 }
 

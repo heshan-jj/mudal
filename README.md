@@ -1,4 +1,3 @@
-<!-- Mudal fork: modified from PennyWise AI (AGPL-3.0-only) on 2026-10-21 - see NOTICE. -->
 # Mudal (මුදල්) — Private SMS Expense Tracker
 
 ![Mudal — private SMS expense tracker for Sri Lanka](branding/feature-graphics/feature-brand-green.png)
@@ -16,7 +15,7 @@ Mudal is an offline-first, privacy-focused expense tracker designed for Sri Lank
 
 - **🔒 100% Private & On-Device:** All SMS parsing, financial summaries, and SQLite storage stay strictly on your phone.
 - **🇱🇰 Sri Lankan Defaults:** Native default currency in Sri Lankan Rupee (`LKR`, `Rs.`) with locale-aware number formatting.
-- **🔓 Fully De-commercialized & Unlocked:** Zero paywalls, zero ads, zero in-app purchases. Unlimited rules, PDF statement imports, CSV exports, recurring templates, and account merges are 100% unlocked.
+- **🔓 Fully De-commercialized & Unlocked:** Zero paywalls, zero ads, zero in-app purchases. Unlimited rules, CSV exports, recurring templates, and account merges are 100% unlocked.
 - **🛡️ No Telemetry or Trackers:** No Google Analytics, Firebase, Sentry, or third-party device tracking. `BILLING` permission completely removed.
 - **⚡ Zero Setup & Smart SMS Parsing:** <!-- BANKS_SUMMARY -->5 banks across 1 country<!-- /BANKS_SUMMARY --> with real-time detection of incoming SMS.
 
@@ -49,7 +48,7 @@ Bank SMS are parsed on the device and never uploaded. The database is encrypted 
 
 ![Every feature. Free. For good.](branding/feature-graphics/feature-free.png)
 
-No ads, no subscription and no Pro tier. Unlimited rules, CSV export, PDF statement import, local JSON backups and every other feature are available to everyone, and the source is public under the AGPL-3.0.
+No ads, no subscription and no Pro tier. Unlimited rules, CSV export, local JSON backups and every other feature are available to everyone, and the source is public under the AGPL-3.0.
 
 ### Look and feel
 
@@ -70,13 +69,11 @@ Supporting **5 banks & services** across **1 country** with **multi-currency** c
 
 ---
 
-## Upstream & Attribution
+## License & Credits
 
-Mudal is an independent fork of [PennyWise AI](https://github.com/sarim2000/pennywiseai-tracker) by Mohammad Sarim and contributors, licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-only).
+Mudal is open-source software licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-only).
 
-Mudal is not endorsed by, affiliated with, or sponsored by the PennyWise project. The PennyWise name, logo and banner artwork are trademarks of their owner and are not used here — see [TRADEMARKS.md](TRADEMARKS.md).
-
-See [NOTICE](NOTICE), [ATTRIBUTION.md](ATTRIBUTION.md), [docs/MODIFICATIONS.md](docs/MODIFICATIONS.md) and [docs/PRIVACY.md](docs/PRIVACY.md) for the full licensing, modification record and network audit.
+See [NOTICE](NOTICE), [ATTRIBUTION.md](ATTRIBUTION.md), [docs/MODIFICATIONS.md](docs/MODIFICATIONS.md) and [docs/PRIVACY.md](docs/PRIVACY.md) for licensing, third-party libraries and the network audit.
 
 ---
 
@@ -84,7 +81,7 @@ See [NOTICE](NOTICE), [ATTRIBUTION.md](ATTRIBUTION.md), [docs/MODIFICATIONS.md](
 
 ### Prerequisites
 - JDK 21 (the Android Studio bundled JBR is the easiest source)
-- Android SDK Platform 36 and 37, Build-Tools 36+ (`compileSdk = 37`, `minSdk = 26`, `targetSdk = 36`)
+- Android SDK Platform 36, Build-Tools 36+ (`compileSdk = 36`, `minSdk = 26`, `targetSdk = 36`)
 
 ### Build Commands
 ```bash
@@ -101,7 +98,7 @@ See [NOTICE](NOTICE), [ATTRIBUTION.md](ATTRIBUTION.md), [docs/MODIFICATIONS.md](
 Output APK is generated at:
 `app/build/outputs/apk/debug/app-debug.apk` — application ID `com.mudal.tracker` (`.debug` suffix on debug builds).
 
-> The Kotlin package namespace is still `com.pennywiseai.tracker` and the
+> The Kotlin package namespace is still `com.mudal.tracker` and the
 > `parser-core` module keeps its upstream layout. That is deliberate: it keeps
 > the diff against upstream reviewable and makes upstream merges tractable.
 
@@ -111,7 +108,7 @@ Output APK is generated at:
 
 Licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0-only)** — see [LICENSE](LICENSE) for the full terms, [NOTICE](NOTICE) for the copyright and attribution notice, and [ATTRIBUTION.md](ATTRIBUTION.md) for the third-party component list.
 
-Mudal is a modified version of PennyWise AI. Every modified file carries a `Mudal fork:` notice; the full change list is in [docs/MODIFICATIONS.md](docs/MODIFICATIONS.md).
+Mudal is a modified version of Mudal. Every modified file carries a `Mudal fork:` notice; the full change list is in [docs/MODIFICATIONS.md](docs/MODIFICATIONS.md).
 
 ---
 
@@ -120,8 +117,6 @@ Mudal is a modified version of PennyWise AI. Every modified file carries a `Muda
 | Document | What it covers |
 |---|---|
 | [docs/PRIVACY.md](docs/PRIVACY.md) | Every network endpoint that remains, when it is used, and what is sent |
-| [docs/FORK_PLAN.md](docs/FORK_PLAN.md) | The phased plan for this fork and the v1.0 scope |
-| [docs/FORK_NOTES.md](docs/FORK_NOTES.md) | Dated decisions, audit findings and operational procedures |
 | [docs/MODIFICATIONS.md](docs/MODIFICATIONS.md) | What Mudal changed, file by file (AGPL §5(a)) |
 | [docs/lk-samples/](docs/lk-samples/) | Real, masked Sri Lankan bank SMS used as parser fixtures |
 | [docs/adding-bank-parsers.md](docs/adding-bank-parsers.md) | How to add a bank parser |

@@ -1,0 +1,180 @@
+package com.mudal.tracker.widget
+
+import com.mudal.tracker.R
+import android.content.Context
+import androidx.glance.appwidget.updateAll
+import androidx.hilt.work.HiltWorker
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import com.mudal.tracker.data.database.entity.BudgetImpactType
+import com.mudal.tracker.data.database.entity.TransactionType
+import com.mudal.tracker.data.repository.TransactionRepository
+import com.mudal.tracker.data.preferences.IgnoredAccountsStore
+import com.mudal.tracker.data.preferences.UserPreferencesRepository
+import com.mudal.tracker.data.repository.AccountBalanceRepository
+import com.mudal.tracker.data.currency.CurrencyConversionService
+import com.mudal.tracker.domain.model.BudgetCycle
+import com.mudal.tracker.presentation.common.buildProfileAccountKeys
+import com.mudal.tracker.presentation.common.filterTransactionsByProfile
+import com.mudal.tracker.utils.forTotals
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedInject
+import kotlinx.coroutines.flow.first
+import java.math.BigDecimal
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.concurrent.TimeUnit
+
+@HiltWorker
+class RecentTransactionsWidgetUpdateWorker @AssistedInject constructor(
+    @Assisted appContext: Context,
+    @Assisted workerParams: WorkerParameters,
+    private val transactionRepository: TransactionRepository,
+    private val userPreferencesRepository: UserPreferencesRepository,
+    private val currencyConversionService: CurrencyConversionService,
+    private val accountBalanceRepository: AccountBalanceRepository,
+    private val ignoredAccountsStore: IgnoredAccountsStore
+) : CoroutineWorker(appContext, workerParams) {
+
+    companion object {
+        private const val WORK_NAME = "recent_transactions_widget_update"
+        private const val WORK_NAME_PERIODIC = "recent_transactions_widget_update_periodic"
+        private const val MAX_ITEMS = 10
+
+        fun resolveTargetCurrency(isUnified: Boolean, displayCurrency: String, baseCurrency: String): String {
+            return if (isUnified) displayCurrency else baseCurrency
+        }
+
+        fun enqueueOneShot(context: Context) {
+            val request = OneTimeWorkRequestBuilder<RecentTransactionsWidgetUpdateWorker>().build()
+            WorkManager.getInstance(context)
+                .enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, request)
+        }
+
+        fun enqueuePeriodicUpdate(context: Context) {
+            val request = PeriodicWorkRequestBuilder<RecentTransactionsWidgetUpdateWorker>(
+                30, TimeUnit.MINUTES
+            ).build()
+            WorkManager.getInstance(context)
+                .enqueueUniquePeriodicWork(
+                    WORK_NAME_PERIODIC,
+                    ExistingPeriodicWorkPolicy.KEEP,
+                    request
+                )
+        }
+
+        fun cancelPeriodicUpdate(context: Context) {
+            WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME_PERIODIC)
+        }
+    }
+
+    override suspend fun doWork(): Result {
+        return try {
+            val isUnifiedMode = userPreferencesRepository.unifiedCurrencyMode.first()
+            val displayCurrency = userPreferencesRepository.displayCurrency.first()
+            val baseCurrency = userPreferencesRepository.baseCurrency.first()
+            val targetCurrency = resolveTargetCurrency(isUnifiedMode, displayCurrency, baseCurrency)
+
+            val now = LocalDate.now()
+            val startDay = userPreferencesRepository.getBudgetCycleStartDay()
+            val (cycleStart, _) = BudgetCycle.currentCycle(now, startDay)
+
+            // Scope to the selected profile and drop ignored accounts, like
+            // the pie widget and the Transactions list.
+            val ignored = ignoredAccountsStore.keys()
+            val allTransactions = filterTransactionsByProfile(
+                // Through end of today, like Home: an SMS can carry a timestamp a
+                // few seconds ahead of the device clock, and a `now` cutoff would
+                // drop it from the widget right after it arrives.
+                transactionRepository.getTransactionsBetweenDates(cycleStart, now).first()
+                    .filterNot { IgnoredAccountsStore.isIgnored(ignored, it.bankName, it.accountNumber) },
+                userPreferencesRepository.selectedProfileId.first(),
+                buildProfileAccountKeys(accountBalanceRepository.getAllLatestBalances().first())
+            )
+
+            // Loan disbursements/repayments are tracked in the Loans feature, not
+            // spending — exclude them, matching Home/Analytics. Analytics-excluded
+            // transactions are opted out of every spend figure by the user, so they
+            // must not count toward the widget's spend total either.
+            val nonLoan = allTransactions.forTotals()
+            // Null = no rate for this pair; the spend folds skip it rather than
+            // counting a face-value foreign amount (#670).
+            suspend fun inTarget(tx: com.mudal.tracker.data.database.entity.TransactionEntity): BigDecimal? =
+                if (!tx.currency.equals(targetCurrency, ignoreCase = true)) {
+                    currencyConversionService.convertAmountOrNull(tx.amount, tx.currency, targetCurrency)
+                } else {
+                    tx.amount
+                }
+
+            // Same spend definition as Home: card purchases only when the user
+            // opted in (#705), investments never.
+            val creditAsExpense = userPreferencesRepository.countCreditCardAsExpense.first()
+            val grossSpent = nonLoan
+                .filter {
+                    it.transactionType == TransactionType.EXPENSE ||
+                        (creditAsExpense && it.transactionType == TransactionType.CREDIT)
+                }
+                .fold(BigDecimal.ZERO) { acc, tx -> inTarget(tx)?.let { acc + it } ?: acc }
+
+            // A "Refund" (INCOME + DEDUCT_SPENT) reverses a previous expense, so it
+            // shrinks the spend total (floored at zero) — matching the Home card and
+            // the Transactions page, which were already net of refunds.
+            val refundTotal = nonLoan
+                .filter { it.transactionType == TransactionType.INCOME && it.budgetImpactType == BudgetImpactType.DEDUCT_SPENT }
+                .fold(BigDecimal.ZERO) { acc, tx -> inTarget(tx)?.let { acc + it } ?: acc }
+
+            val totalSpent = (grossSpent - refundTotal).coerceAtLeast(BigDecimal.ZERO)
+
+            val formatter = DateTimeFormatter.ofPattern("MMM d")
+
+            val recentItems = allTransactions
+                .take(MAX_ITEMS)
+                .map { tx ->
+                    // If a foreign txn has no rate, show it in its native currency
+                    // rather than mislabeling a face value as targetCurrency (#670).
+                    val converted = if (!tx.currency.equals(targetCurrency, ignoreCase = true)) {
+                        currencyConversionService.convertAmountOrNull(tx.amount, tx.currency, targetCurrency)
+                    } else {
+                        tx.amount
+                    }
+                    val amount = converted ?: tx.amount
+                    val itemCurrency = if (converted != null) targetCurrency else tx.currency
+                    val title = tx.merchantName.takeIf { it.isNotBlank() }
+                        ?: tx.description?.takeIf { it.isNotBlank() }
+                        ?: applicationContext.getString(R.string.widget_recent_fallback_title)
+                    val dateText = tx.dateTime.toLocalDate().format(formatter)
+                    val subtitle = tx.category
+                        .takeIf { it.isNotBlank() }
+                        ?.let { "$it • $dateText" }
+                        ?: dateText
+
+                    RecentTransactionItem(
+                        title = title,
+                        subtitle = subtitle,
+                        amount = amount,
+                        currency = itemCurrency,
+                        transactionType = tx.transactionType,
+                        transactionId = tx.id
+                    )
+                }
+
+            val data = RecentTransactionsWidgetData(
+                totalSpent = totalSpent,
+                currency = targetCurrency,
+                transactions = recentItems
+            )
+
+            RecentTransactionsWidgetDataStore.update(applicationContext, data)
+            RecentTransactionsWidget().updateAll(applicationContext)
+
+            Result.success()
+        } catch (e: Exception) {
+            Result.retry()
+        }
+    }
+}

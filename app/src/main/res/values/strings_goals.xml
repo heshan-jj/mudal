@@ -37,6 +37,10 @@
     <string name="goal_edit_currency_locked">The currency can\'t change once money has been added</string>
     <string name="goal_edit_already_saved">Already saved</string>
     <string name="goal_edit_already_saved_hint">Optional. Money you\'ve set aside already.</string>
+    <string name="goal_edit_linked_account">Link bank account</string>
+    <string name="goal_edit_linked_account_none">None (manual tracking)</string>
+    <string name="goal_edit_linked_account_hint">Progress automatically tracks this account\'s balance.</string>
+    <string name="goal_linked_to">Linked to %1$s</string>
     <string name="goal_edit_color">Color</string>
     <string name="goal_edit_helper">Save %1$s a month to make it</string>
     <string name="goal_edit_error_name">Give the goal a name</string>

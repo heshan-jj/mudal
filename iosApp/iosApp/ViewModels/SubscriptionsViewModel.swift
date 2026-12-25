@@ -2,7 +2,7 @@ import Foundation
 import Shared
 
 class SubscriptionsViewModel: ObservableObject {
-    private let facade = PennyWiseSharedFacade.companion.shared
+    private let facade = MudalSharedFacade.companion.shared
 
     @Published var subscriptions: [SharedSubscriptionItem] = []
     @Published var categories: [String] = []

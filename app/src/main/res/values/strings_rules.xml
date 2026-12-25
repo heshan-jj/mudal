@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Mudal fork: modified from PennyWise AI (AGPL-3.0-only) on 2026-10-21 - see NOTICE. -->
 <resources>
     <!-- ══ App lock ══ -->
     <string name="applock_prompt_title">Unlock Mudal</string>
@@ -58,31 +57,6 @@
     <string name="unrecognized_cancel">Cancel</string>
     <string name="unrecognized_reported_badge">Reported</string>
     <string name="unrecognized_report">Report</string>
-    <!-- ══ Import statement ══ -->
-    <string name="import_statement_title">Import Statement</string>
-    <string name="import_statement_back">Back</string>
-    <string name="import_statement_description">Import transactions from Google Pay, PhonePe, Paytm, slice, or ICICI Bank PDF statements. Duplicates are automatically detected and skipped.</string>
-    <string name="import_statement_select_pdf">Select PDF Statement</string>
-    <string name="import_statement_loading_title">Importing transactions...</string>
-    <string name="import_statement_loading_body">Parsing PDF and checking for duplicates</string>
-    <string name="import_statement_complete">Import Complete</string>
-    <string name="import_statement_result_imported">Transactions imported</string>
-    <string name="import_statement_result_enriched">Transactions enriched</string>
-    <string name="import_statement_result_total_parsed">Total parsed from PDF</string>
-    <string name="import_statement_result_duplicates">Duplicates skipped: %1$d</string>
-    <string name="import_statement_result_exact">Exact re-imports</string>
-    <string name="import_statement_result_by_reference">By reference</string>
-    <string name="import_statement_result_by_amount_date">By amount &amp; date</string>
-    <string name="import_statement_import_another">Import Another</string>
-    <string name="import_statement_done">Done</string>
-    <string name="import_statement_failed">Import Failed</string>
-    <string name="import_statement_try_again">Try Again</string>
-    <string name="import_statement_password_title">Password-protected PDF</string>
-    <string name="import_statement_password_body">This statement is locked. Enter the password your bank gave you for it. It\'s only used to open the file and isn\'t saved.</string>
-    <string name="import_statement_password_label">PDF password</string>
-    <string name="import_statement_password_wrong">Wrong password. Try again.</string>
-    <string name="import_statement_password_open">Open</string>
-    <string name="import_statement_password_cancel">Cancel</string>
     <!-- ══ Upgrade sheet (Pro) — wording is Play-policy reviewed (#802); keep as-is ══ -->
     <string name="upgrade_title">Mudal Pro</string>
     <string name="upgrade_subtitle_member">All Pro capabilities active</string>

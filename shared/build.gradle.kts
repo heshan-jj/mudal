@@ -7,7 +7,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.pennywiseai.shared"
+        namespace = "com.mudal.shared"
         compileSdk = 36
         minSdk = 26
         withHostTest {}
@@ -39,11 +39,6 @@ kotlin {
             dependencies {
                 implementation(kotlin("test"))
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
-            }
-        }
-        val androidMain by getting {
-            dependencies {
-                implementation(libs.pdfbox.android)
             }
         }
     }

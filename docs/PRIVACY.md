@@ -1,4 +1,3 @@
-<!-- Mudal fork: new file in Mudal, a fork of PennyWise AI (AGPL-3.0-only), 2026-10-21 - see NOTICE. -->
 # Mudal — Privacy Policy & Network Audit
 
 Mudal is designed from the ground up to be a private, offline-first personal finance tracker. All transaction parsing, categorization, and budgeting calculations occur strictly on your device.

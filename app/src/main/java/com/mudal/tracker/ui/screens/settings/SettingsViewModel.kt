@@ -1,0 +1,527 @@
+package com.mudal.tracker.ui.screens.settings
+
+import android.content.Context
+import android.net.Uri
+import android.os.Environment
+import android.util.Log
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import com.mudal.tracker.R
+import com.mudal.tracker.ui.UiText
+import com.mudal.tracker.core.Constants.Links
+import com.mudal.tracker.data.repository.UnrecognizedSmsRepository
+import com.mudal.tracker.data.preferences.NumberFormatStyle
+import com.mudal.tracker.data.preferences.UserPreferencesRepository
+import com.mudal.tracker.data.manager.SmsScanParamsCalculator
+import com.mudal.tracker.data.backup.BackupExporter
+import com.mudal.tracker.data.backup.BackupImporter
+import com.mudal.tracker.data.backup.ExportResult
+import com.mudal.tracker.data.backup.ImportResult
+import com.mudal.tracker.data.backup.ImportStrategy
+import com.mudal.tracker.data.repository.AccountBalanceRepository
+import com.mudal.tracker.data.repository.TransactionRepository
+import com.mudal.tracker.domain.usecase.DeleteAllTransactionsUseCase
+import com.mudal.tracker.data.database.entity.AccountBalanceEntity
+import com.mudal.tracker.utils.CurrencyFormatter
+import com.mudal.tracker.utils.CurrencyUtils
+import com.mudal.tracker.utils.SmsReportUrlBuilder
+import android.content.Intent
+import androidx.core.content.FileProvider
+import com.mudal.tracker.core.Constants
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.first
+import java.net.URLEncoder
+import java.io.File
+import javax.inject.Inject
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@HiltViewModel
+class SettingsViewModel @Inject constructor(
+    @param:ApplicationContext private val context: Context,
+    private val userPreferencesRepository: UserPreferencesRepository,
+    private val unrecognizedSmsRepository: UnrecognizedSmsRepository,
+    private val transactionRepository: TransactionRepository,
+    private val deleteAllTransactionsUseCase: DeleteAllTransactionsUseCase,
+    private val accountBalanceRepository: AccountBalanceRepository,
+    private val backupExporter: BackupExporter,
+    private val backupImporter: BackupImporter,
+    private val importCsvUseCase: com.mudal.tracker.data.csv.ImportCsvUseCase,
+) : ViewModel() {
+    
+    val geminiApiKey: StateFlow<String?> = userPreferencesRepository.geminiApiKey
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = null
+        )
+
+    fun updateGeminiApiKey(key: String?) {
+        viewModelScope.launch {
+            userPreferencesRepository.updateGeminiApiKey(key)
+        }
+    }
+    
+    // Import/Export state
+    private val _importExportMessage = MutableStateFlow<UiText?>(null)
+    val importExportMessage: StateFlow<UiText?> = _importExportMessage.asStateFlow()
+    
+    private val _exportedBackupFile = MutableStateFlow<File?>(null)
+    val exportedBackupFile: StateFlow<File?> = _exportedBackupFile.asStateFlow()
+
+    // "Delete all transactions": null while the confirmation isn't open, else the
+    // number of rows the delete would remove — observed, not snapshotted, so the
+    // figure the user is consenting to stays the one the delete will act on even
+    // if a background scan writes a row while the dialog is up.
+    private val _deleteAllTransactionsRequested = MutableStateFlow(false)
+    val deleteAllTransactionsCount: StateFlow<Int?> = _deleteAllTransactionsRequested
+        .flatMapLatest { requested ->
+            if (requested) transactionRepository.observeAllTransactionCount().map { it as Int? }
+            else flowOf(null)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    private val _isDeletingAllTransactions = MutableStateFlow(false)
+    val isDeletingAllTransactions: StateFlow<Boolean> = _isDeletingAllTransactions.asStateFlow()
+
+    // Kept separate from [importExportMessage] so the outcome isn't reported
+    // under that flow's "Backup Status" dialog.
+    // One or more sentences, shown space-separated.
+    private val _deleteAllTransactionsResult = MutableStateFlow<List<UiText>?>(null)
+    val deleteAllTransactionsResult: StateFlow<List<UiText>?> = _deleteAllTransactionsResult.asStateFlow()
+
+    fun clearDeleteAllTransactionsResult() {
+        _deleteAllTransactionsResult.value = null
+    }
+
+    val exportIncludeReceipts = userPreferencesRepository.exportIncludeReceipts
+
+    fun setExportIncludeReceipts(include: Boolean) {
+        viewModelScope.launch { userPreferencesRepository.setExportIncludeReceipts(include) }
+    }
+
+    // Developer mode state
+    val isDeveloperModeEnabled = userPreferencesRepository.isDeveloperModeEnabled
+    
+    // SMS scan period state
+    val smsScanMonths = userPreferencesRepository.smsScanMonths
+    val smsScanAllTime = userPreferencesRepository.smsScanAllTime
+    val smsScanUseCustomDate = userPreferencesRepository.smsScanUseCustomDate
+    val smsScanCustomDate = userPreferencesRepository.smsScanCustomDate
+
+    // Unified Currency Mode
+    val unifiedCurrencyMode = userPreferencesRepository.unifiedCurrencyMode
+    val displayCurrency = userPreferencesRepository.displayCurrency
+
+    // Count credit-card spend toward the "Spent this month" total (#705)
+    val countCreditCardAsExpense = userPreferencesRepository.countCreditCardAsExpense
+
+    // Derive the selectable set from the user's ACTUAL data (transaction + account
+    // currencies) on top of the common seed list. This way any currency the user
+    // really holds — e.g. MZN held only in an account — is always selectable, instead
+    // of silently missing because it wasn't in the hand-maintained supported list.
+    val availableCurrencies: StateFlow<List<String>> = combine(
+        transactionRepository.getAllCurrencies(),
+        accountBalanceRepository.getAllLatestBalances()
+    ) { transactionCurrencies, accounts ->
+        val accountCurrencies = accounts.map { it.currency }
+        val supportedCurrencies = CurrencyUtils.getAllSupportedCurrencies()
+        val allCurrencies = (transactionCurrencies + accountCurrencies + supportedCurrencies).distinct()
+        CurrencyUtils.sortCurrencies(allCurrencies)
+    }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = CurrencyUtils.getAllSupportedCurrencies()
+        )
+    
+    // Base currency state
+    val baseCurrency = userPreferencesRepository.baseCurrency
+
+    // Number format style (digit grouping: Auto / Indian / International)
+    val numberFormatStyle = userPreferencesRepository.numberFormatStyle
+
+    // Budget cycle start day (1..31). Drives Home/Budgets/Analytics so a user
+    // whose salary doesn't land on the 1st can define their own pay cycle.
+    val budgetCycleStartDay = userPreferencesRepository.budgetCycleStartDay
+
+    // Main account selection (drives the default currency unless overridden above).
+    val accounts: StateFlow<List<AccountBalanceEntity>> =
+        accountBalanceRepository.getAllLatestBalances()
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = emptyList()
+            )
+
+    val mainAccountKey: StateFlow<String?> = userPreferencesRepository.userPreferences
+        .map { it.mainAccountKey }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = null
+        )
+    
+    // Unrecognized SMS state
+    val unreportedSmsCount = unrecognizedSmsRepository.getUnreportedCount()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = 0
+        )
+    
+
+    
+    fun setUnifiedCurrencyMode(enabled: Boolean) {
+        viewModelScope.launch {
+            userPreferencesRepository.setUnifiedCurrencyMode(enabled)
+            com.mudal.tracker.widget.WidgetRefresher.refreshTransactionWidgets(context)
+        }
+    }
+
+    /**
+     * Opens the "delete all transactions" confirmation, loading the row count
+     * it will report. Transactions only: accounts, budgets, loans, categories
+     * and rules are left alone, and the cascading foreign keys clear the
+     * splits / tags / rule-applications that hang off the deleted rows.
+     */
+    fun requestDeleteAllTransactions() {
+        _deleteAllTransactionsRequested.value = true
+    }
+
+    fun cancelDeleteAllTransactions() {
+        _deleteAllTransactionsRequested.value = false
+    }
+
+    /**
+     * Clears the transaction history. The delete and the balance settlement that
+     * follows it are one database transaction inside
+     * [DeleteAllTransactionsUseCase] — see there for what happens to each kind of
+     * account's balance and why.
+     */
+    private suspend fun onDeleteAllSucceeded(deleted: Int) {
+        com.mudal.tracker.widget.WidgetRefresher.refreshTransactionWidgets(context)
+        com.mudal.tracker.widget.RecentTransactionsWidgetDataStore.clear(context)
+
+        // SMS ingestion runs independently and can commit a row straight after
+        // the delete's transaction commits. That isn't the delete failing — the
+        // authorised history did go — but reporting a clean sweep while rows
+        // exist would be a lie, so say what actually happened.
+        val arrived = transactionRepository.observeAllTransactionCount().first()
+        _deleteAllTransactionsResult.value = buildList {
+            add(
+                if (deleted == 0) UiText.Res(R.string.settings_delete_all_result_none)
+                else UiText.Plural(R.plurals.settings_delete_all_result_deleted, deleted)
+            )
+            if (arrived > 0) {
+                add(UiText.Plural(R.plurals.settings_delete_all_result_arrived, arrived))
+            }
+        }
+    }
+
+    fun deleteAllTransactions(expectedCount: Int) {
+        viewModelScope.launch {
+            _isDeletingAllTransactions.value = true
+            try {
+                when (val result = deleteAllTransactionsUseCase(expectedCount)) {
+                    is DeleteAllTransactionsUseCase.Result.CountChanged -> {
+                        // Nothing was removed; the dialog stays open showing the
+                        // new (observed) figure so the user re-authorises it.
+                        _deleteAllTransactionsResult.value = listOf(
+                            UiText.Res(R.string.settings_delete_all_result_count_changed, listOf(result.actual))
+                        )
+                        return@launch
+                    }
+                    is DeleteAllTransactionsUseCase.Result.Deleted -> {
+                        onDeleteAllSucceeded(result.deleted)
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e("SettingsViewModel", "Delete all transactions failed", e)
+                _deleteAllTransactionsResult.value = listOf(
+                    UiText.Res(R.string.settings_delete_all_result_error, listOf("${e.message}"))
+                )
+            } finally {
+                _isDeletingAllTransactions.value = false
+                _deleteAllTransactionsRequested.value = false
+            }
+        }
+    }
+
+    fun setCountCreditCardAsExpense(enabled: Boolean) {
+        viewModelScope.launch {
+            userPreferencesRepository.setCountCreditCardAsExpense(enabled)
+            com.mudal.tracker.widget.WidgetRefresher.refreshTransactionWidgets(context)
+        }
+    }
+
+    fun setDisplayCurrency(currency: String) {
+        viewModelScope.launch {
+            userPreferencesRepository.setDisplayCurrency(currency)
+            com.mudal.tracker.widget.WidgetRefresher.refreshTransactionWidgets(context)
+            com.mudal.tracker.widget.RecentTransactionsWidgetDataStore.clear(context)
+        }
+    }
+
+    fun toggleDeveloperMode(enabled: Boolean) {
+        viewModelScope.launch {
+            userPreferencesRepository.setDeveloperModeEnabled(enabled)
+        }
+    }
+
+    
+    fun updateSmsScanMonths(months: Int) {
+        viewModelScope.launch {
+            val currentMonths = userPreferencesRepository.getSmsScanMonths()
+
+            // If increasing scan period, reset scan timestamp to force full scan
+            if (months > currentMonths) {
+                userPreferencesRepository.setLastScanTimestamp(0L)
+                Log.d("SettingsViewModel", "Scan period increased from $currentMonths to $months months - will perform full scan")
+            }
+
+            userPreferencesRepository.updateSmsScanUseCustomDate(false)
+            userPreferencesRepository.updateSmsScanMonths(months)
+        }
+    }
+
+    fun updateSmsScanAllTime(allTime: Boolean) {
+        viewModelScope.launch {
+            // If enabling all time scanning, reset scan timestamp to force full scan
+            if (allTime) {
+                userPreferencesRepository.setLastScanTimestamp(0L)
+                Log.d("SettingsViewModel", "All time scanning enabled - will perform full scan")
+            }
+
+            userPreferencesRepository.updateSmsScanUseCustomDate(false)
+            userPreferencesRepository.updateSmsScanAllTime(allTime)
+        }
+    }
+
+    fun updateSmsScanCustomDate(selectedDateMillis: Long) {
+        viewModelScope.launch {
+            val normalizedDate = SmsScanParamsCalculator.normalizePickerDateToLocalStartOfDay(selectedDateMillis)
+            val currentDate = userPreferencesRepository.getSmsScanCustomDate()
+            val wasUsingCustomDate = userPreferencesRepository.getSmsScanUseCustomDate()
+
+            if (!wasUsingCustomDate || currentDate == null || normalizedDate < currentDate) {
+                userPreferencesRepository.setLastScanTimestamp(0L)
+                Log.d("SettingsViewModel", "Custom SMS scan date updated - will perform full scan")
+            }
+
+            userPreferencesRepository.updateSmsScanAllTime(false)
+            userPreferencesRepository.updateSmsScanUseCustomDate(true)
+            userPreferencesRepository.updateSmsScanCustomDate(normalizedDate)
+        }
+    }
+    
+    fun openUnrecognizedSmsReport(context: Context) {
+        viewModelScope.launch {
+            try {
+                val firstUnreported = unrecognizedSmsRepository.getFirstUnreported()
+                
+                if (firstUnreported != null) {
+                    val url = SmsReportUrlBuilder.buildUrl(context, firstUnreported.smsBody, firstUnreported.sender)
+                    Log.d("SettingsViewModel", "Full URL length: ${url.length}")
+                    
+                    // Open in browser
+                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                    context.startActivity(intent)
+                    
+                    // Mark as reported
+                    unrecognizedSmsRepository.markAsReported(listOf(firstUnreported.id))
+                    
+                    Log.d("SettingsViewModel", "Opened report for unrecognized SMS from: ${firstUnreported.sender}")
+                } else {
+                    Log.d("SettingsViewModel", "No unreported SMS messages found")
+                }
+            } catch (e: Exception) {
+                Log.e("SettingsViewModel", "Error opening unrecognized SMS report", e)
+            }
+        }
+    }
+    
+    fun exportBackup() {
+        viewModelScope.launch {
+            try {
+                val result = backupExporter.exportBackup(
+                    includeReceipts = userPreferencesRepository.exportIncludeReceipts.first()
+                )
+                when (result) {
+                    is ExportResult.Success -> {
+                        // Store the file for later saving
+                        _exportedBackupFile.value = result.file
+                        _importExportMessage.value = UiText.Res(R.string.settings_backup_created_choose)
+                    }
+                    is ExportResult.Error -> {
+                        _importExportMessage.value = UiText.Res(R.string.settings_export_failed, listOf("${result.message}"))
+                        Log.e("SettingsViewModel", "Export failed: ${result.message}")
+                    }
+                    else -> {}
+                }
+            } catch (e: Exception) {
+                _importExportMessage.value = UiText.Res(R.string.settings_export_error, listOf("${e.message}"))
+                Log.e("SettingsViewModel", "Export error", e)
+            }
+        }
+    }
+    
+    fun saveBackupToFile(uri: android.net.Uri) {
+        viewModelScope.launch {
+            try {
+                _exportedBackupFile.value?.let { file ->
+                    context.contentResolver.openOutputStream(uri)?.use { outputStream ->
+                        file.inputStream().use { inputStream ->
+                            inputStream.copyTo(outputStream)
+                        }
+                    }
+                    _importExportMessage.value = UiText.Res(R.string.settings_backup_saved)
+                    _exportedBackupFile.value = null
+                }
+            } catch (e: Exception) {
+                _importExportMessage.value = UiText.Res(R.string.settings_backup_save_failed, listOf("${e.message}"))
+                Log.e("SettingsViewModel", "Error saving backup", e)
+            }
+        }
+    }
+    
+    fun shareBackup() {
+        _exportedBackupFile.value?.let { file ->
+            shareBackupFile(file)
+        }
+    }
+    
+    private fun shareBackupFile(file: File) {
+        try {
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                file
+            )
+            
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "application/octet-stream"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.settings_share_backup_subject))
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            
+            context.startActivity(Intent.createChooser(intent, context.getString(R.string.settings_share_backup_chooser)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            })
+        } catch (e: Exception) {
+            Log.e("SettingsViewModel", "Error sharing backup file", e)
+        }
+    }
+    
+    fun importBackup(uri: android.net.Uri) {
+        viewModelScope.launch {
+            try {
+                _importExportMessage.value = UiText.Res(R.string.settings_importing_backup)
+                val result = backupImporter.importBackup(uri, ImportStrategy.MERGE)
+                when (result) {
+                    is ImportResult.Success -> {
+                        val counts = listOf(result.importedTransactions, result.importedCategories, result.skippedDuplicates)
+                        _importExportMessage.value = if (result.skippedRows > 0) {
+                            UiText.Res(R.string.settings_import_backup_success_with_skipped_rows, counts + result.skippedRows)
+                        } else {
+                            UiText.Res(R.string.settings_import_backup_success, counts)
+                        }
+                    }
+                    is ImportResult.Error -> {
+                        _importExportMessage.value = UiText.Res(R.string.settings_import_failed, listOf("${result.message}"))
+                        Log.e("SettingsViewModel", "Import failed: ${result.message}")
+                    }
+                }
+            } catch (e: Exception) {
+                _importExportMessage.value = UiText.Res(R.string.settings_import_error, listOf("${e.message}"))
+                Log.e("SettingsViewModel", "Import error", e)
+            }
+        }
+    }
+    
+    /**
+     * Imports historical transactions from a CSV in Mudal's own export format.
+     * Free feature (onboarding/migration) — not gated behind Pro.
+     */
+    fun importCsv(uri: android.net.Uri) {
+        viewModelScope.launch {
+            try {
+                _importExportMessage.value = UiText.Res(R.string.settings_importing_transactions)
+                when (val result = importCsvUseCase.execute(uri)) {
+                    is com.mudal.tracker.data.csv.ImportCsvUseCase.Result.Success -> {
+                        _importExportMessage.value = if (result.failed > 0) {
+                            UiText.Res(
+                                R.string.settings_import_csv_success_with_failed_rows,
+                                listOf(result.imported, result.skippedDuplicate, result.failed)
+                            )
+                        } else {
+                            UiText.Res(R.string.settings_import_csv_success, listOf(result.imported, result.skippedDuplicate))
+                        }
+                    }
+                    is com.mudal.tracker.data.csv.ImportCsvUseCase.Result.Error -> {
+                        _importExportMessage.value = UiText.Plain(result.message)
+                        Log.e("SettingsViewModel", "CSV import failed: ${result.message}")
+                    }
+                }
+            } catch (e: Exception) {
+                _importExportMessage.value = UiText.Res(R.string.settings_import_error, listOf("${e.message}"))
+                Log.e("SettingsViewModel", "CSV import error", e)
+            }
+        }
+    }
+
+    fun clearImportExportMessage() {
+        _importExportMessage.value = null
+    }
+    
+    fun updateBaseCurrency(currency: String) {
+        viewModelScope.launch {
+            userPreferencesRepository.updateBaseCurrency(currency)
+        }
+    }
+
+    fun updateNumberFormatStyle(style: NumberFormatStyle) {
+        viewModelScope.launch {
+            userPreferencesRepository.updateNumberFormatStyle(style)
+        }
+    }
+
+    fun updateBudgetCycleStartDay(day: Int) {
+        viewModelScope.launch {
+            userPreferencesRepository.updateBudgetCycleStartDay(day)
+        }
+    }
+
+    /**
+     * Sets the main account and derives the default currency from it — unless the user
+     * has already picked a currency explicitly, in which case that choice is kept.
+     */
+    fun setMainAccount(account: AccountBalanceEntity) {
+        viewModelScope.launch {
+            userPreferencesRepository.updateMainAccountKey(
+                "${account.bankName}_${account.accountLast4}"
+            )
+            val currency = CurrencyFormatter.resolveAccountCurrency(
+                sourceType = account.sourceType,
+                storedCurrency = account.currency,
+                bankName = account.bankName
+            )
+            userPreferencesRepository.applyMainAccountCurrency(currency)
+        }
+    }
+}

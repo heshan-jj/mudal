@@ -1,6 +1,6 @@
 # Mudal Design System — Warm Editorial Ledger
 
-A Warm Editorial Ledger system built on Material 3, pairing crisp `1dp` hairline-bordered paper surfaces with a single unified UI font (`Google Sans` by default, or `SN Pro` / `System`) and tabular figures for money. This document describes what is **actually implemented** — if the code and this file disagree, the code in `app/src/main/java/com/pennywiseai/tracker/ui/theme/` is the source of truth and this file is the bug.
+A Warm Editorial Ledger system built on Material 3, pairing crisp `1dp` hairline-bordered paper surfaces with a single unified UI font (`Google Sans` by default, or `SN Pro` / `System`) and tabular figures for money. This document describes what is **actually implemented** — if the code and this file disagree, the code in `app/src/main/java/com/mudal/tracker/ui/theme/` is the source of truth and this file is the bug.
 
 ## The one rule
 
@@ -15,7 +15,7 @@ The tokens live in four files:
 | `theme/Spacing.kt` | The raw 4dp scale + `Spacing.Layout.*` semantic gaps |
 | `theme/Dimensions.kt` | Semantic sizes: padding, icons, elevation, component metrics |
 | `theme/Type.kt` | The Material type scale (tuned — see below) |
-| `theme/TextStyles.kt` | `PennyWiseText.*` — money, row, chart and label styles |
+| `theme/TextStyles.kt` | `MudalText.*` — money, row, chart and label styles |
 
 ---
 
@@ -152,7 +152,7 @@ common contrast bug in this codebase. Secondary text should be
 | `labelLarge` | Buttons, prominent inline actions |
 | `labelMedium` / `Small` | Chips, badges, axis ticks, overlines |
 
-### `PennyWiseText` — named styles
+### `MudalText` — named styles
 
 Derived from the theme typography (so they follow the user's font choice), for
 the jobs the plain roles don't cover:
@@ -178,7 +178,7 @@ Reference `MaterialTheme.shapes.*` rather than re-typing `RoundedCornerShape(12.
 
 ## Components
 
-### `PennyWiseCardV2` — the standard paper card
+### `MudalCardV2` — the standard paper card
 
 One card style everywhere: `shapes.large` (`12dp`), crisp paper fill (`surface` `#FDFCF8` in light mode, `surfaceContainerLow` in dark/AMOLED), `0dp` elevation, and a **`1dp` hairline border** (`outlineVariant` at `0.65f` light / `0.35f` dark).
 
@@ -188,7 +188,7 @@ Pass `contentPadding` rather than padding the content yourself, so the ripple on
 
 Sibling rows live inside a single hairline-bordered paper `Surface` (`12dp` outer corners, `0dp` inner corners) separated by subtle `0.5dp` horizontal hairlines (`HorizontalDivider`) between rows.
 
-### Floating pill dock — `PennyWiseBottomNavigation`
+### Floating pill dock — `MudalBottomNavigation`
 
 Replaces the full-width M3 `NavigationBar` with a floating `60dp` pill dock (`mudal_green_strong` `#1E5147` in light mode; `surfaceContainerHigh` with `1dp` hairline in dark/AMOLED) paired with an integrated `56dp` circular `+` quick-add button on the right, accessible from all top-level tabs.
 
@@ -225,7 +225,7 @@ Helpers:
 ### `ListItemCardV2` / `TransactionItem` — transaction rows
 
 Leading avatar (`Icon.list`), title + one metadata line, trailing amount in
-`PennyWiseText.amountRow`. The subtitle here stays `bodySmall` on purpose: it's a
+`MudalText.amountRow`. The subtitle here stays `bodySmall` on purpose: it's a
 joined metadata string ("9 Jan · 3:42 PM · Food · Bal ₹1,234"), not prose.
 
 `TransactionItemSkeleton` derives its geometry from the same tokens, so rows
@@ -239,14 +239,14 @@ actionable". The accent belongs to the `action` slot on the right, which *is* a
 control. A fixed minimum height keeps headers with a "View All" link the same
 height as headers without one.
 
-### `PennyWiseEmptyState`
+### `MudalEmptyState`
 
 Tonal icon circle → headline → one line of explanation → optional action.
 Spacing is deliberately **uneven** (icon→headline gap larger than
 headline→description) so the three read as one grouped unit. The description is
 width-capped so centred text doesn't wrap into an awkward shape.
 
-### `PennyWiseScaffold` / `CustomTitleTopAppBar`
+### `MudalScaffold` / `CustomTitleTopAppBar`
 
 All screens use one of these for consistent system-bar and app-bar handling.
 App-bar titles use `titleLarge` (collapsed) and `headlineMedium` (expanded).
@@ -282,7 +282,7 @@ light/dark automatically.
 @Preview(name = "Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun ComponentPreview() {
-    PennyWiseTheme { /* component */ }
+    MudalTheme { /* component */ }
 }
 ```
 

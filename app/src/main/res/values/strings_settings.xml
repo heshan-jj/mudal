@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Mudal fork: modified from PennyWise AI (AGPL-3.0-only) on 2026-10-21 - see NOTICE. -->
 <resources>
     <!-- ══ Settings screen ══ -->
     <string name="settings_title">Settings</string>
@@ -113,8 +112,6 @@
     <string name="settings_import_data_subtitle">Restore data from backup</string>
     <string name="settings_import_csv_title">Import Transactions (CSV)</string>
     <string name="settings_import_csv_subtitle">Import from a CSV export</string>
-    <string name="settings_import_statement_title">Import Statement</string>
-    <string name="settings_import_statement_subtitle">Import from GPay, PhonePe, Paytm</string>
     <string name="settings_unrecognized_sms_title">Unrecognized SMS</string>
     <string name="settings_unrecognized_sms_subtitle">View and report unsupported bank messages</string>
     <string name="settings_delete_all_title">Delete All Transactions</string>

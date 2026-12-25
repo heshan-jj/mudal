@@ -1,9 +1,8 @@
-// Mudal fork: modified from PennyWise AI (AGPL-3.0-only) on 2026-10-21 - see NOTICE.
-import com.pennywiseai.parser.core.TransactionType
-import com.pennywiseai.parser.core.bank.SampathBankParser
-import com.pennywiseai.parser.core.test.ExpectedTransaction
-import com.pennywiseai.parser.core.test.ParserTestCase
-import com.pennywiseai.parser.core.test.ParserTestUtils
+import com.mudal.parser.core.TransactionType
+import com.mudal.parser.core.bank.SampathBankParser
+import com.mudal.parser.core.test.ExpectedTransaction
+import com.mudal.parser.core.test.ParserTestCase
+import com.mudal.parser.core.test.ParserTestUtils
 import org.junit.jupiter.api.*
 import java.math.BigDecimal
 

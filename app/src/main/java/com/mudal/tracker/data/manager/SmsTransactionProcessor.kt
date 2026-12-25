@@ -1,0 +1,477 @@
+package com.mudal.tracker.data.manager
+
+import com.mudal.tracker.data.preferences.BankAccountMergeStore
+
+import android.content.Context
+import android.util.Log
+import androidx.room.withTransaction
+import com.mudal.parser.core.ParsedTransaction
+import com.mudal.parser.core.bank.BankParserFactory
+import com.mudal.tracker.data.database.MudalDatabase
+import com.mudal.tracker.data.database.entity.AccountBalanceEntity
+import com.mudal.tracker.data.database.entity.ProfileEntity
+import com.mudal.tracker.data.database.entity.CardType
+import com.mudal.tracker.data.database.entity.TransactionEntity
+import com.mudal.tracker.data.database.entity.TransactionType
+import com.mudal.tracker.data.mapper.toEntity
+import com.mudal.tracker.data.mapper.toEntityType
+import com.mudal.tracker.utils.BalanceCalculator
+import com.mudal.tracker.data.repository.AccountBalanceRepository
+import com.mudal.tracker.data.repository.CardRepository
+import com.mudal.tracker.data.preferences.IgnoredAccountsStore
+import com.mudal.tracker.data.repository.MerchantMappingRepository
+import com.mudal.tracker.data.repository.TagRepository
+import com.mudal.tracker.data.repository.TransactionRepository
+import com.mudal.tracker.domain.model.rule.tagChanges
+import com.mudal.tracker.domain.repository.RuleRepository
+import com.mudal.tracker.domain.service.RuleEngine
+import java.math.BigDecimal
+import java.time.Instant
+import com.mudal.tracker.receiver.BankNotificationConfig
+import kotlinx.coroutines.sync.withLock
+import java.time.LocalDateTime
+import java.time.ZoneId
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Shared processor for SMS transactions. Used by both SmsBroadcastReceiver
+ * and OptimizedSmsReaderWorker to ensure consistent transaction processing.
+ */
+@Singleton
+class SmsTransactionProcessor @Inject constructor(
+    @ApplicationContext private val appContext: Context,
+    private val transactionRepository: TransactionRepository,
+    private val accountBalanceRepository: AccountBalanceRepository,
+    private val cardRepository: CardRepository,
+    private val merchantMappingRepository: MerchantMappingRepository,
+    private val ruleRepository: RuleRepository,
+    private val ruleEngine: RuleEngine,
+    private val tagRepository: TagRepository,
+    private val ignoredAccountsStore: IgnoredAccountsStore,
+    private val database: MudalDatabase,
+    private val recurringReconciliationService: RecurringReconciliationService,
+    private val selfTransferAutoPairer: SelfTransferAutoPairer
+) {
+    private val bankAccountMerges = BankAccountMergeStore(appContext)
+    companion object {
+        private const val TAG = "SmsTransactionProcessor"
+    }
+
+    /**
+     * Result of processing an SMS message
+     */
+    data class ProcessingResult(
+        val success: Boolean,
+        val transactionId: Long? = null,
+        val reason: String? = null,
+        /**
+         * True when nothing was saved on purpose (the account is ignored), as
+         * opposed to a parse or storage failure. Callers that queue a message
+         * for retry should treat this as settled, not as something to try again.
+         */
+        val intentionallySkipped: Boolean = false
+    )
+
+    /**
+     * Parses and saves a transaction from an SMS message.
+     *
+     * @param sender SMS sender address
+     * @param body SMS body text
+     * @param timestamp SMS timestamp in milliseconds
+     * @return ProcessingResult indicating success/failure and transaction ID
+     */
+    suspend fun processAndSaveTransaction(
+        sender: String,
+        body: String,
+        timestamp: Long
+    ): ProcessingResult {
+        try {
+            // Some senders are shared by multiple parsers (e.g. M-Pesa
+            // Kenya/Tanzania/Mozambique all use "M-Pesa"), so try every parser
+            // that handles this sender and use the first whose content parses.
+            val parsers = BankParserFactory.getParsers(sender)
+            if (parsers.isEmpty()) {
+                return ProcessingResult(false, reason = "No parser found for sender: $sender")
+            }
+
+            // Parse the SMS
+            val parsedTransaction = parsers.firstNotNullOfOrNull { it.parse(body, sender, timestamp) }
+            if (parsedTransaction == null) {
+                return ProcessingResult(false, reason = "Could not parse transaction from SMS")
+            }
+
+            Log.d(TAG, "Parsed transaction: ${parsedTransaction.amount} from ${parsedTransaction.bankName}")
+
+            // Save the transaction
+            return saveParsedTransaction(parsedTransaction, body)
+        } catch (e: Exception) {
+            Log.e(TAG, "Error processing SMS", e)
+            return ProcessingResult(false, reason = e.message)
+        }
+    }
+
+    /**
+     * Saves a parsed transaction to the database with all necessary processing:
+     * - Duplicate detection
+     * - Merchant mapping
+     * - Rule application
+     * - Subscription matching
+     * - Balance updates
+     */
+    suspend fun saveParsedTransaction(
+        parsedInput: ParsedTransaction,
+        smsBody: String
+    ): ProcessingResult = BankAccountMergeStore.mutationMutex.withLock {
+        // One lock across the SMS receiver and the notification listener: a bank
+        // that texts and pushes at the same moment would otherwise let both pass
+        // the duplicate check before either insert lands.
+        try {
+            val parsedTransaction = bankAccountMerges.resolve(parsedInput)
+            // Convert to entity
+            val entity = parsedTransaction.toEntity()
+
+            // An ignored account's messages are dropped before anything is
+            // stored, so no row and no notification (#826). A debit-card
+            // purchase reports the card's digits while the money leaves the
+            // linked account, so check both — ignoring the account has to stop
+            // its card spend too.
+            val linkedAccountLast4 = if (parsedTransaction.isFromCard) {
+                parsedTransaction.accountLast4?.let {
+                    cardRepository.getCard(parsedTransaction.bankName, it)?.accountLast4
+                }
+            } else null
+            if (ignoredAccountsStore.isIgnored(
+                    entity.bankName,
+                    entity.accountNumber,
+                    linkedAccountLast4
+                )
+            ) {
+                return ProcessingResult(
+                    success = false,
+                    reason = "Account is ignored",
+                    intentionallySkipped = true
+                )
+            }
+
+            // Check if this transaction was previously deleted by the user
+            val existingTransaction = transactionRepository.getTransactionByHash(entity.transactionHash)
+            if (existingTransaction != null) {
+                if (existingTransaction.isDeleted) {
+                    Log.d(TAG, "Skipping previously deleted transaction with hash: ${entity.transactionHash}")
+                    return ProcessingResult(false, reason = "Transaction was previously deleted")
+                }
+                // Transaction already exists and not deleted - normal deduplication
+                Log.d(TAG, "Transaction already exists: ${entity.transactionHash}")
+                return ProcessingResult(false, reason = "Duplicate transaction")
+            }
+
+            // Same SMS already stored under an older hash (a parser fix changed the
+            // amount): never insert it twice, and repair a known-bad amount. (#886)
+            entity.smsBody?.let { body ->
+                transactionRepository.getAnyBySms(body, entity.smsSender)?.let { stored ->
+                    if (!stored.isDeleted && TransactionDeduplication.isParseArtifact(stored, entity)) {
+                        transactionRepository.correctParsedAmount(stored, entity)
+                    }
+                    return ProcessingResult(false, reason = "Duplicate transaction")
+                }
+            }
+
+            // Same charge already booked from the bank's other channel (SMS vs app
+            // notification). Runs under saveLock, together with the insert below.
+            if (entity.bankName in BankNotificationConfig.notificationBankNames) {
+                val nearby = transactionRepository.getTransactionByAmountAndDate(
+                    entity.amount,
+                    entity.dateTime.minusMinutes(2),
+                    entity.dateTime.plusMinutes(2)
+                )
+                if (TransactionDeduplication.isBookedByOtherChannel(
+                        entity, nearby, BankNotificationConfig.notificationAliases
+                    )
+                ) {
+                    Log.d(TAG, "Already booked from the other channel: ${entity.transactionHash}")
+                    return ProcessingResult(false, reason = "Duplicate transaction")
+                }
+            }
+
+            // Check for custom merchant mapping
+            val customCategory = merchantMappingRepository.getCategoryForMerchant(entity.merchantName)
+            val entityWithMapping = if (customCategory != null) {
+                Log.d(TAG, "Found custom category mapping: ${entity.merchantName} -> $customCategory")
+                entity.copy(category = customCategory)
+            } else {
+                entity
+            }
+
+            // Apply rule engine to the transaction
+            val activeRules = ruleRepository.getActiveRulesByType(entityWithMapping.transactionType)
+
+            // Check if this transaction should be blocked
+            val blockingRule = ruleEngine.shouldBlockTransaction(
+                entityWithMapping,
+                smsBody,
+                activeRules
+            )
+
+            if (blockingRule != null) {
+                Log.d(TAG, "Transaction blocked by rule: ${blockingRule.name}")
+                return ProcessingResult(false, reason = "Blocked by rule: ${blockingRule.name}")
+            }
+
+            val (entityWithRules, ruleApplications) = ruleEngine.evaluateRules(
+                entityWithMapping,
+                smsBody,
+                activeRules
+            )
+
+            if (ruleApplications.isNotEmpty()) {
+                Log.d(TAG, "Applied ${ruleApplications.size} rules to transaction")
+            }
+
+            // Reconcile against active subscriptions and recurring templates before insert
+            val preparedRecurring = recurringReconciliationService.prepareForIncomingTransaction(
+                candidate = entityWithRules,
+                resolvedAccountLast4 = linkedAccountLast4
+            )
+            if (preparedRecurring is RecurringReconciliationService.PreparedMatch.Template &&
+                preparedRecurring.placeholderToReplace != null
+            ) {
+                val replacedId = recurringReconciliationService.replaceMaterializedPlaceholder(
+                    prepared = preparedRecurring,
+                    smsEntity = entityWithRules,
+                    resolvedAccountLast4 = linkedAccountLast4
+                )
+                if (replacedId != null) {
+                    val replacedEntity = recurringReconciliationService.enrichEntity(entityWithRules, preparedRecurring)
+                        .copy(id = replacedId)
+                    if (ruleApplications.isNotEmpty()) {
+                        ruleRepository.saveRuleApplications(
+                            ruleApplications.map { it.copy(transactionId = replacedId.toString()) }
+                        )
+                        val (add, remove) = ruleApplications.tagChanges()
+                        if (add.isNotEmpty() || remove.isNotEmpty()) tagRepository.applyTagChanges(replacedId, add, remove)
+                    }
+                    if (replacedEntity.balanceAfter != null) {
+                        processBalanceUpdate(parsedTransaction, replacedEntity, replacedId)
+                    }
+                    selfTransferAutoPairer.tryPairSavedTransaction(replacedEntity)
+                    com.mudal.tracker.widget.WidgetRefresher.refreshTransactionWidgets(appContext)
+                    return ProcessingResult(true, transactionId = replacedId)
+                }
+            }
+
+            val finalEntity = recurringReconciliationService.enrichEntity(entityWithRules, preparedRecurring)
+
+            val rowId = if (preparedRecurring !is RecurringReconciliationService.PreparedMatch.None) {
+                // Atomicity: advance the billing cycle only if the charge row commits.
+                database.withTransaction {
+                    val id = transactionRepository.insertTransaction(finalEntity)
+                    if (id != -1L) {
+                        recurringReconciliationService.commitScheduleUpdate(preparedRecurring, finalEntity.copy(id = id))
+                    }
+                    id
+                }
+            } else {
+                transactionRepository.insertTransaction(finalEntity)
+            }
+            if (rowId != -1L) {
+                Log.d(TAG, "Saved new transaction with ID: $rowId${if (finalEntity.isRecurring) " (Recurring)" else ""}")
+
+                // Save rule applications if any rules were applied. The engine ran
+                // before the insert, so each application still carries the entity's
+                // placeholder id of 0 — remap to the real row id, as the SMS worker
+                // does, or the FK on rule_applications.transaction_id rejects the write
+                // and the throw skips the tag/balance/widget work below.
+                if (ruleApplications.isNotEmpty()) {
+                    ruleRepository.saveRuleApplications(
+                        ruleApplications.map { it.copy(transactionId = rowId.toString()) }
+                    )
+                    // ADD_TAG / REMOVE_TAG live in the tag table, not on the row (#748).
+                    val (add, remove) = ruleApplications.tagChanges()
+                    if (add.isNotEmpty() || remove.isNotEmpty()) tagRepository.applyTagChanges(rowId, add, remove)
+                }
+
+                // Process balance updates using the leg's original INCOME/EXPENSE type first
+                processBalanceUpdate(parsedTransaction, finalEntity, rowId)
+
+                // Pair tight-window own-account transfers AFTER balance capture
+                selfTransferAutoPairer.tryPairSavedTransaction(finalEntity.copy(id = rowId))
+
+                // Trigger widget refresh for the transaction-derived widgets
+                com.mudal.tracker.widget.WidgetRefresher.refreshTransactionWidgets(appContext)
+
+                return ProcessingResult(true, transactionId = rowId)
+            } else {
+                Log.d(TAG, "Transaction already exists (duplicate): ${entity.transactionHash}")
+                return ProcessingResult(false, reason = "Duplicate transaction")
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error saving transaction: ${e.message}")
+            return ProcessingResult(false, reason = e.message)
+        }
+    }
+
+    private suspend fun processBalanceUpdate(
+        parsedTransaction: ParsedTransaction,
+        entity: TransactionEntity,
+        rowId: Long
+    ) {
+        if (parsedTransaction.accountLast4 == null) {
+            // Mobile-money wallets (eMola, M-Pesa Mozambique) have no per-account
+            // number — the whole wallet is one account. Derive a single service-level
+            // account row from the running balance the SMS carries, so the wallet shows
+            // up as an account and counts toward the total balance.
+            if (parsedTransaction.isMobileWallet && parsedTransaction.balance != null) {
+                upsertWalletBalance(parsedTransaction, entity, rowId)
+            }
+            return
+        }
+
+        val isFromCard = parsedTransaction.isFromCard
+
+        val targetAccountLast4: String? = if (isFromCard) {
+            var card = parsedTransaction.accountLast4?.let {
+                cardRepository.getCard(parsedTransaction.bankName, it)
+            }
+
+            if (card == null) {
+                val isCredit = (parsedTransaction.type.toEntityType() == TransactionType.CREDIT)
+                parsedTransaction.accountLast4?.let { accountLast4 ->
+                    cardRepository.findOrCreateCard(
+                        cardLast4 = accountLast4,
+                        bankName = parsedTransaction.bankName,
+                        isCredit = isCredit
+                    )
+                }
+                card = parsedTransaction.accountLast4?.let {
+                    cardRepository.getCard(parsedTransaction.bankName, it)
+                }
+            }
+
+            if (card == null) {
+                Log.w(TAG, "Could not create/find card for ${parsedTransaction.bankName}")
+                null
+            } else {
+                // Update card's balance
+                cardRepository.updateCardBalance(
+                    cardId = card.id,
+                    balance = parsedTransaction.balance,
+                    source = parsedTransaction.smsBody.take(200),
+                    date = LocalDateTime.ofInstant(
+                        Instant.ofEpochMilli(parsedTransaction.timestamp),
+                        ZoneId.systemDefault()
+                    )
+                )
+
+                when {
+                    card.cardType == CardType.CREDIT -> parsedTransaction.accountLast4
+                    card.cardType == CardType.DEBIT && card.accountLast4 != null -> card.accountLast4
+                    else -> parsedTransaction.accountLast4
+                }
+            }
+        } else {
+            parsedTransaction.accountLast4
+        }
+
+        if (targetAccountLast4 != null) {
+            val isCreditCard = (parsedTransaction.type.toEntityType() == TransactionType.CREDIT) ||
+                    parsedTransaction.accountLast4?.let {
+                        cardRepository.getCard(parsedTransaction.bankName, it)?.cardType
+                    } == CardType.CREDIT
+
+            val existingAccount = accountBalanceRepository.getLatestBalance(
+                parsedTransaction.bankName,
+                targetAccountLast4
+            )
+
+            val resolvedIsCreditCard = BalanceCalculator.resolvedIsCreditCard(isCreditCard, existingAccount)
+
+            // The account keeps its own currency; a foreign-currency spend isn't
+            // added to it (see BalanceCalculator.balanceAfter).
+            val accountCurrency = existingAccount?.currency
+                ?: parsedTransaction.accountCurrency
+                ?: parsedTransaction.currency
+            val newBalance = BalanceCalculator.balanceAfter(
+                explicitBalance = parsedTransaction.balance,
+                // A loan account's balance is owed too: a payment lowers it (#792).
+                isCreditCard = resolvedIsCreditCard || existingAccount?.isLoan == true,
+                transactionType = parsedTransaction.type.toEntityType(),
+                transactionAmount = parsedTransaction.amount,
+                transactionCurrency = parsedTransaction.currency,
+                accountCurrency = accountCurrency,
+                currentBalance = existingAccount?.balance
+            )
+
+            // Credit-card SMS report the AVAILABLE limit, not the total. The UI derives
+            // available = creditLimit − balance, so store total = available + outstanding
+            // (the post-transaction balance) to keep that math correct. Falls back to the
+            // existing stored limit when the SMS carries no limit. (#486)
+            val resolvedCreditLimit = if (resolvedIsCreditCard && parsedTransaction.creditLimit != null) {
+                parsedTransaction.creditLimit!! + newBalance
+            } else {
+                existingAccount?.creditLimit
+            }
+
+            val balanceEntity = AccountBalanceEntity(
+                bankName = parsedTransaction.bankName,
+                accountLast4 = targetAccountLast4,
+                balance = newBalance,
+                timestamp = entity.dateTime,
+                transactionId = if (rowId != -1L) rowId else null,
+                creditLimit = resolvedCreditLimit,
+                isCreditCard = resolvedIsCreditCard,
+                smsSource = parsedTransaction.smsBody.take(500),
+                sourceType = "TRANSACTION",
+                accountType = BalanceCalculator.preservedAccountType(existingAccount),
+                currency = accountCurrency,
+                profileId = existingAccount?.profileId ?: ProfileEntity.PERSONAL_ID,
+                alias = existingAccount?.alias,
+                lowBalanceThreshold = existingAccount?.lowBalanceThreshold
+            )
+
+            accountBalanceRepository.insertBalance(balanceEntity)
+            Log.d(TAG, "Saved balance update for ${parsedTransaction.bankName} **$targetAccountLast4")
+        }
+    }
+
+    /**
+     * Derives a single service-level account row for a mobile-money wallet
+     * (eMola, M-Pesa Mozambique). These SMS carry the running balance but no
+     * per-account number, so the account is keyed on bankName with the
+     * [AccountBalanceEntity.WALLET_ACCOUNT_MARKER] sentinel and the balance is
+     * taken straight from the SMS (never a card, never credit).
+     */
+    private suspend fun upsertWalletBalance(
+        parsedTransaction: ParsedTransaction,
+        entity: TransactionEntity,
+        rowId: Long
+    ) {
+        val balance = parsedTransaction.balance ?: return
+        val existingAccount = accountBalanceRepository.getLatestBalance(
+            parsedTransaction.bankName,
+            AccountBalanceEntity.WALLET_ACCOUNT_MARKER
+        )
+
+        val balanceEntity = AccountBalanceEntity(
+            bankName = parsedTransaction.bankName,
+            accountLast4 = AccountBalanceEntity.WALLET_ACCOUNT_MARKER,
+            balance = balance,
+            timestamp = entity.dateTime,
+            transactionId = if (rowId != -1L) rowId else null,
+            creditLimit = null,
+            isCreditCard = false,
+            smsSource = parsedTransaction.smsBody.take(500),
+            sourceType = "TRANSACTION",
+            accountType = BalanceCalculator.preservedAccountType(existingAccount),
+            // The balance is in the account's currency, which can differ from the spend's.
+            currency = parsedTransaction.accountCurrency ?: parsedTransaction.currency,
+            profileId = existingAccount?.profileId ?: ProfileEntity.PERSONAL_ID,
+            alias = existingAccount?.alias,
+            lowBalanceThreshold = existingAccount?.lowBalanceThreshold
+        )
+
+        accountBalanceRepository.insertBalance(balanceEntity)
+        Log.d(TAG, "Saved wallet balance for ${parsedTransaction.bankName}")
+    }
+}

@@ -66,7 +66,7 @@ scope and the questions still open.
 ## 2. Write the parser
 
 Follow the smallest existing pattern — copy
-`parser-core/src/main/kotlin/com/pennywiseai/parser/core/bank/SampathBankParser.kt`
+`parser-core/src/main/kotlin/com/mudal/parser/core/bank/SampathBankParser.kt`
 and adapt it. A parser needs:
 
 ```kotlin

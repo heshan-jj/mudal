@@ -56,7 +56,7 @@ struct SettingsScreen: View {
 
             Section("Data Management") {
                 NavigationLink {
-                    CategoriesScreen(facade: PennyWiseSharedFacade.companion.shared)
+                    CategoriesScreen(facade: MudalSharedFacade.companion.shared)
                 } label: {
                     Label {
                         VStack(alignment: .leading, spacing: AppSpacing.xs) {
@@ -253,7 +253,7 @@ struct SettingsScreen: View {
                 }
 
                 Button {
-                    if let url = URL(string: "https://github.com/nicekid1/pennywiseai-tracker/issues/new/choose") {
+                    if let url = URL(string: "https://github.com/heshan-jj/mudal/issues/new/choose") {
                         UIApplication.shared.open(url)
                     }
                 } label: {
@@ -281,7 +281,7 @@ struct SettingsScreen: View {
                 } label: {
                     Label {
                         VStack(alignment: .leading, spacing: AppSpacing.xs) {
-                            Text("About PennyWise")
+                            Text("About Mudal")
                                 .font(AppTypography.body)
                             Text("Version, links, and credits")
                                 .font(AppTypography.caption)

@@ -20,7 +20,7 @@ Users upgrading from `<= v2.24.3` who previously enabled Automatic Folder Backup
 Deleting `ScheduledFolderBackupWorker` without cleaning these up would cause `HiltWorkerFactory` / `WorkManager` to fail trying to instantiate the removed worker class.
 
 To handle upgrades cleanly:
-- Replace the startup re-arm block in `PennyWiseApplication.onCreate()` with a lightweight idempotent cleanup in `applicationScope.launch`:
+- Replace the startup re-arm block in `MudalApplication.onCreate()` with a lightweight idempotent cleanup in `applicationScope.launch`:
   - Call `WorkManager.getInstance(this).cancelUniqueWork("scheduled_folder_backup")`.
   - Call `userPreferencesRepository.clearLegacyScheduledFolderBackup()`, which returns any stored legacy `tree_uri` and deletes only those four legacy DataStore keys (a no-op write if none are present).
   - If a legacy `tree_uri` was returned, best-effort release its persisted SAF read/write permission via `contentResolver.releasePersistableUriPermission(...)` inside `runCatching`.
@@ -28,16 +28,16 @@ To handle upgrades cleanly:
 ## Code & Resource Changes
 
 ### Delete
-- `app/src/main/java/com/pennywiseai/tracker/backup/folder/FolderBackupWriter.kt`
-- `app/src/main/java/com/pennywiseai/tracker/backup/folder/ScheduledFolderBackupConstants.kt`
-- `app/src/main/java/com/pennywiseai/tracker/backup/folder/ScheduledFolderBackupScheduler.kt`
-- `app/src/main/java/com/pennywiseai/tracker/worker/ScheduledFolderBackupWorker.kt`
-- `app/src/test/java/com/pennywiseai/tracker/backup/folder/ScheduledFolderBackupSchedulerTest.kt`
+- `app/src/main/java/com/mudal/tracker/backup/folder/FolderBackupWriter.kt`
+- `app/src/main/java/com/mudal/tracker/backup/folder/ScheduledFolderBackupConstants.kt`
+- `app/src/main/java/com/mudal/tracker/backup/folder/ScheduledFolderBackupScheduler.kt`
+- `app/src/main/java/com/mudal/tracker/worker/ScheduledFolderBackupWorker.kt`
+- `app/src/test/java/com/mudal/tracker/backup/folder/ScheduledFolderBackupSchedulerTest.kt`
 
 ### Update
-- **`PennyWiseApplication.kt`:** Remove `scheduledFolderBackupScheduler` injection; run legacy folder-backup WorkManager/DataStore/SAF cleanup on startup.
+- **`MudalApplication.kt`:** Remove `scheduledFolderBackupScheduler` injection; run legacy folder-backup WorkManager/DataStore/SAF cleanup on startup.
 - **`UserPreferencesRepository.kt`:** Remove the four scheduled/folder backup flows, getters, and setters; keep only a minimal `clearLegacyScheduledFolderBackup()` helper referencing the four legacy key names for upgrade cleanup.
-- **`BackupExporter.kt` & `BackupModels.kt`:** Remove `exportBackupBytes(...)` and `ExportBytesResult` (unused without folder backup). Keep `PennyWiseBackup`, `DatabaseSnapshot`, `PreferencesSnapshot`, and all defaulted wire-format fields untouched so `v1.x` backup compatibility and `BackupSchemaGuardTest` remain intact.
+- **`BackupExporter.kt` & `BackupModels.kt`:** Remove `exportBackupBytes(...)` and `ExportBytesResult` (unused without folder backup). Keep `MudalBackup`, `DatabaseSnapshot`, `PreferencesSnapshot`, and all defaulted wire-format fields untouched so `v1.x` backup compatibility and `BackupSchemaGuardTest` remain intact.
 - **`SettingsViewModel.kt`:** Remove `FolderBackupWriter`, `ScheduledFolderBackupScheduler`, `FolderPickerAction`, and all folder-backup/SAF-picker state and methods. Keep manual `exportBackup()`, `setExportIncludeReceipts()`, `importBackup()`, and `importCsv()`.
 - **`SettingsScreen.kt`:** Remove `backupFolderLauncher`, `LaunchedEffect(requestFolderPicker)`, "Automatic Folder Backup" switch, and its conditional sub-rows ("Back Up Now", "Include receipt photos in automatic backups", "Change Backup Folder"). Keep "Export Data" and "Include receipt photos".
 - **`app/src/main/res/values*/strings_settings.xml`:** Remove the unused folder-backup string keys across the default and localized `strings_settings.xml` files.

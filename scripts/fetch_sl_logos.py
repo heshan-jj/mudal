@@ -1,4 +1,3 @@
-# Mudal fork: new file in Mudal, a fork of PennyWise AI (AGPL-3.0-only), 2026-10-23 - see NOTICE.
 """Fetch Sri Lankan merchant icons and write 128x128 RGB PNGs.
 
 Drawables land in app/src/main/res/drawable-nodpi/ic_brand_<slug>.png.
@@ -421,7 +420,7 @@ def collapse_generic(results: list[Result]) -> None:
 
 def emit_kotlin() -> None:
     """Print map entries that are not already in BrandIcons.kt."""
-    icons = ROOT / "app" / "src" / "main" / "java" / "com" / "pennywiseai" / "tracker" / "ui" / "icons" / "BrandIcons.kt"
+    icons = ROOT / "app" / "src" / "main" / "java" / "com" / "mudal" / "tracker" / "ui" / "icons" / "BrandIcons.kt"
     existing = set(re.findall(r'"([^"]+)" to R\.drawable', icons.read_text(encoding="utf-8")))
     seen: set[str] = set()
     print("// mappings")

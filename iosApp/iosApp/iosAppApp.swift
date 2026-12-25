@@ -3,10 +3,10 @@ import SwiftUI
 @main
 struct iosAppApp: App {
     // Result of a PDF handed to the app from outside (Files/Mail/WhatsApp
-    // "Open in PennyWise") — the quickest way to import a bank statement.
+    // "Open in Mudal") — the quickest way to import a bank statement.
     @State private var externalImportResult: String?
 
-    // Set by the pennywise://add deep link. Back Tap can't reach an app
+    // Set by the mudal://add deep link. Back Tap can't reach an app
     // directly, so the user points Settings > Accessibility > Touch > Back Tap
     // at a Shortcut that opens this URL.
     @State private var showQuickAdd = false
@@ -15,7 +15,7 @@ struct iosAppApp: App {
         WindowGroup {
             MainTabView(showQuickAdd: $showQuickAdd)
                 .onOpenURL { url in
-                    if url.scheme == "pennywise" {
+                    if url.scheme == "mudal" {
                         showQuickAdd = (url.host == "add")
                         return
                     }

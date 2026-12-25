@@ -1,6 +1,6 @@
 # Store Listing Localization (Crowdin)
 
-PennyWise localizes its **Google Play store listing** and, progressively, the
+Mudal localizes its **Google Play store listing** and, progressively, the
 **in-app UI** with [Crowdin](https://crowdin.com) under an open-source license. This lets the
 listing appear in a user's language, which lifts store-listing conversion in
 non-English markets.
@@ -17,12 +17,12 @@ PRs don't collide. Untranslated strings are skipped on download; Android falls
 back to English per string, so partial languages are safe to ship.
 
 `generateLocaleConfig` turns each `values-<lang>/` folder into a supported
-locale, so Android 13+ lists PennyWise under **Settings → App languages** (the
+locale, so Android 13+ lists Mudal under **Settings → App languages** (the
 in-app *Settings → Language* row opens that screen). Android 12 and below
 follow the device language.
 
 **Checking a screen for hardcoded text:** debug builds enable pseudo-locales.
-`adb shell cmd locale set-app-locales com.pennywiseai.tracker.debug --locales en-XA`
+`adb shell cmd locale set-app-locales com.mudal.tracker.debug --locales en-XA`
 renders every extracted string as `[Šéţţîñĝš one two]`; anything still plain
 English is hardcoded. `ar-XB` checks RTL. Reset with `--locales ""`.
 
@@ -84,7 +84,7 @@ crowdin download                # pull translations into fastlane folders
 3. Re-run the workflow.
 
 > Tip: keep `title.txt` translations within 30 characters. Translators may keep
-> the "PennyWise AI" brand in Latin script and only localize "Expense Tracker".
+> the "Mudal" brand in Latin script and only localize "Expense Tracker".
 
 ## Translation style guide (paste into the Crowdin project)
 
@@ -97,7 +97,7 @@ not getting stiff, robotic translations.
 > Devanagari and **keep the English loanwords people actually say** — "SMS",
 > "bank", "app", "budget", "AI". Avoid Sanskritized/government-form Hindi.
 >
-> **Always keep in Latin / untranslated:** `PennyWise AI`, `PennyWise`, `Pro`,
+> **Always keep in Latin / untranslated:** `Mudal`, `Mudal`, `Pro`,
 > `SMS`, `AI`, `AGPL`, `Qwen`, `UPI`, currency symbols (₹ $ AED …) and numbers.
 >
 > **Length:** the app **title** must stay ≤ 30 characters and the **short

@@ -1,4 +1,3 @@
-<!-- Mudal fork: modified from PennyWise AI (AGPL-3.0-only) on 2026-10-21 - see NOTICE. -->
 # Contributing to Mudal
 
 Thank you for your interest in contributing to Mudal! We welcome contributions from the community.
@@ -26,7 +25,7 @@ Thank you for your interest in contributing to Mudal! We welcome contributions f
 
 To add support for a new bank:
 
-1. Create a new parser class in `parser-core/src/main/kotlin/com/pennywiseai/parser/core/bank/`
+1. Create a new parser class in `parser-core/src/main/kotlin/com/mudal/parser/core/bank/`
 2. Extend the right base class: `BaseIndianBankParser` for Indian banks, `UAEBankParser` for UAE banks, `BaseIranianBankParser` / `BaseThailandBankParser` for those markets, plain `BankParser` otherwise
 3. Implement the required methods (`parse()` has a default implementation you only override when the bank needs custom parsing):
    ```kotlin
@@ -79,7 +78,7 @@ Full walkthrough: [docs/adding-bank-parsers.md](docs/adding-bank-parsers.md)
 ```bash
 # Clone the repo
 git clone https://github.com/heshan-jj/mudal.git
-cd pennywiseai-tracker
+cd mudal
 
 # Build debug APK
 ./gradlew assembleDebug
@@ -97,7 +96,7 @@ Mudal is a multi-module project (`settings.gradle.kts` includes `:app`, `:parser
 
 ```
 app/                  # Android app (Compose UI, Room, Hilt)
-└── src/main/java/com/pennywiseai/tracker/
+└── src/main/java/com/mudal/tracker/
     ├── data/             # Database, repositories, managers
     ├── domain/           # Use cases and services
     ├── presentation/     # Feature screens + ViewModels
@@ -108,7 +107,7 @@ app/                  # Android app (Compose UI, Room, Hilt)
 parser-core/          # Kotlin Multiplatform bank parsers (shared with iOS)
 shared/               # Shared Kotlin code for the iOS app
 iosApp/               # Swift iOS app
-pennywise-web/        # Web deployment (Cloudflare Worker + Ktor server)
+mudal-web/        # Web deployment (Cloudflare Worker + Ktor server)
 ```
 
 ## Testing

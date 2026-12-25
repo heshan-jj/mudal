@@ -1,0 +1,545 @@
+package com.mudal.tracker.presentation.recurring
+
+import java.time.format.TextStyle
+import java.time.DayOfWeek
+import androidx.compose.ui.platform.LocalConfiguration
+import com.mudal.tracker.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.EventRepeat
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mudal.tracker.data.database.entity.AccountBalanceEntity
+import com.mudal.tracker.data.database.entity.RecurringFrequency
+import com.mudal.tracker.data.database.entity.RecurringTransactionEntity
+import com.mudal.tracker.data.database.entity.TransactionType
+import com.mudal.tracker.ui.components.MudalEmptyState
+import com.mudal.tracker.ui.components.MudalScaffold
+import com.mudal.tracker.ui.components.cards.MudalCardV2
+import com.mudal.tracker.ui.components.cards.SectionHeaderV2
+import com.mudal.tracker.ui.theme.Dimensions
+import com.mudal.tracker.ui.theme.Spacing
+import com.mudal.tracker.utils.CurrencyFormatter
+import java.time.format.DateTimeFormatter
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RecurringTransactionsScreen(
+    onNavigateBack: () -> Unit = {},
+    viewModel: RecurringTransactionsViewModel = hiltViewModel()
+) {
+    val templates by viewModel.templates.collectAsStateWithLifecycle()
+    val accounts by viewModel.accounts.collectAsStateWithLifecycle()
+    val templateStatuses by viewModel.templateStatuses.collectAsStateWithLifecycle()
+    val categories by viewModel.categories.collectAsStateWithLifecycle()
+    val baseCurrency by viewModel.baseCurrency.collectAsStateWithLifecycle()
+    val canAddMore by viewModel.canAddMore.collectAsStateWithLifecycle()
+
+    // Null = editor closed. Non-null = editing this form (id 0 for a fresh add).
+    var editing by remember { mutableStateOf<RecurringFormState?>(null) }
+    // Free tier allows a limited number of templates; adding beyond it opens the paywall (#706).
+
+
+    val active = templates.filter { it.isActive }
+    val paused = templates.filterNot { it.isActive }
+
+    MudalScaffold(
+        title = stringResource(R.string.recurring_title),
+        navigationIcon = {
+            IconButton(onClick = onNavigateBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.recurring_back))
+            }
+        },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = {
+                    editing = RecurringFormState(currency = baseCurrency)
+                },
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            ) {
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.recurring_add))
+            }
+        }
+    ) { padding ->
+        if (templates.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+                MudalEmptyState(
+                    icon = Icons.Default.EventRepeat,
+                    headline = stringResource(R.string.recurring_empty_title),
+                    description = stringResource(R.string.recurring_empty_hint)
+                )
+            }
+            return@MudalScaffold
+        }
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+            contentPadding = PaddingValues(
+                start = Dimensions.Padding.content,
+                end = Dimensions.Padding.content,
+                top = Dimensions.Padding.content + padding.calculateTopPadding(),
+                bottom = padding.calculateBottomPadding() + Dimensions.Component.fabBottomInset
+            ),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md)
+        ) {
+            if (active.isNotEmpty()) {
+                item { SectionHeaderV2(title = stringResource(R.string.recurring_section_active)) }
+                items(active, key = { it.id }) { template ->
+                    RecurringItem(
+                        template = template,
+                        status = templateStatuses[template.id],
+                        onEdit = { editing = RecurringFormState.from(template) },
+                        onToggleActive = { viewModel.setActive(template, it) },
+                        onDelete = { viewModel.delete(template) }
+                    )
+                }
+            }
+            if (paused.isNotEmpty()) {
+                item { SectionHeaderV2(title = stringResource(R.string.recurring_section_paused)) }
+                items(paused, key = { it.id }) { template ->
+                    RecurringItem(
+                        template = template,
+                        status = templateStatuses[template.id],
+                        onEdit = { editing = RecurringFormState.from(template) },
+                        onToggleActive = { viewModel.setActive(template, it) },
+                        onDelete = { viewModel.delete(template) }
+                    )
+                }
+            }
+        }
+    }
+
+    editing?.let { form ->
+        RecurringEditorDialog(
+            form = form,
+            categoryNames = categories.map { it.name },
+            accounts = accounts,
+            onDismiss = { editing = null },
+            onSave = { viewModel.save(it); editing = null }
+        )
+    }
+}
+
+@Composable
+private fun RecurringFrequency.label(): String = stringResource(
+    when (this) {
+        RecurringFrequency.DAILY -> R.string.recurring_frequency_daily
+        RecurringFrequency.WEEKLY -> R.string.recurring_frequency_weekly
+        RecurringFrequency.MONTHLY -> R.string.recurring_frequency_monthly
+    }
+)
+
+@Composable
+private fun RecurringItem(
+    template: RecurringTransactionEntity,
+    status: RecurringTemplateStatus? = null,
+    onEdit: () -> Unit,
+    onToggleActive: (Boolean) -> Unit,
+    onDelete: () -> Unit
+) {
+    var showMenu by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    val today = remember { java.time.LocalDate.now() }
+    val dateFormatter = remember { DateTimeFormatter.ofPattern("MMM d") }
+
+    MudalCardV2(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onEdit)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = template.merchantName.ifBlank { stringResource(R.string.recurring_untitled) },
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = stringResource(
+                        R.string.recurring_item_schedule,
+                        template.frequency.label(),
+                        template.nextDueDate.format(dateFormatter)
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                val statusText = when (status?.state) {
+                    RecurringCycleState.PAUSED -> stringResource(R.string.recurring_status_paused) to MaterialTheme.colorScheme.onSurfaceVariant
+                    RecurringCycleState.PAID -> status.paidDate?.let {
+                        stringResource(R.string.recurring_status_paid, it.format(dateFormatter)) to MaterialTheme.colorScheme.primary
+                    }
+                    RecurringCycleState.OVERDUE ->
+                        stringResource(R.string.recurring_status_overdue, template.nextDueDate.format(dateFormatter)) to MaterialTheme.colorScheme.error
+                    RecurringCycleState.SCHEDULED, null ->
+                        if (template.isActive && template.nextDueDate == today) {
+                            stringResource(R.string.recurring_status_due_today) to MaterialTheme.colorScheme.error
+                        } else if (template.isActive) {
+                            stringResource(R.string.recurring_status_scheduled) to MaterialTheme.colorScheme.onSurfaceVariant
+                        } else null
+                }
+                statusText?.let { (label, color) ->
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = color
+                    )
+                }
+                template.category.takeIf { it.isNotBlank() }?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Text(
+                text = CurrencyFormatter.formatCurrency(template.amount, template.currency),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
+            Box {
+                IconButton(onClick = { showMenu = true }) {
+                    Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.recurring_more_options))
+                }
+                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(if (template.isActive) stringResource(R.string.recurring_pause) else stringResource(R.string.recurring_resume)) },
+                        onClick = {
+                            showMenu = false
+                            onToggleActive(!template.isActive)
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.recurring_edit)) },
+                        onClick = {
+                            showMenu = false
+                            onEdit()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.recurring_delete), color = MaterialTheme.colorScheme.error) },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Delete,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        },
+                        onClick = {
+                            showMenu = false
+                            showDeleteConfirm = true
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text(stringResource(R.string.recurring_delete_title)) },
+            text = { Text(stringResource(R.string.recurring_delete_message, template.merchantName)) },
+            confirmButton = {
+                TextButton(onClick = { showDeleteConfirm = false; onDelete() }) {
+                    Text(stringResource(R.string.recurring_delete), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) { Text(stringResource(R.string.recurring_cancel)) }
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RecurringEditorDialog(
+    form: RecurringFormState,
+    categoryNames: List<String>,
+    accounts: List<AccountBalanceEntity> = emptyList(),
+    onDismiss: () -> Unit,
+    onSave: (RecurringFormState) -> Unit
+) {
+    var state by remember { mutableStateOf(form) }
+    var freqExpanded by remember { mutableStateOf(false) }
+    var categoryExpanded by remember { mutableStateOf(false) }
+    var dowExpanded by remember { mutableStateOf(false) }
+    var accountExpanded by remember { mutableStateOf(false) }
+
+    val locale = LocalConfiguration.current.locales[0]
+    val dayOfWeekNames = remember(locale) {
+        DayOfWeek.values().map { it.getDisplayName(TextStyle.SHORT, locale) }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (form.id == 0L) stringResource(R.string.recurring_editor_new) else stringResource(R.string.recurring_editor_edit)) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+            ) {
+                OutlinedTextField(
+                    value = state.merchantName,
+                    onValueChange = { state = state.copy(merchantName = it) },
+                    label = { Text(stringResource(R.string.recurring_field_name)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    OutlinedTextField(
+                        value = state.amount,
+                        onValueChange = { input ->
+                            val filtered = input.filter { it.isDigit() || it == '.' }
+                            if (filtered.count { it == '.' } <= 1) state = state.copy(amount = filtered)
+                        },
+                        label = { Text(stringResource(R.string.recurring_field_amount)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = state.currency,
+                        onValueChange = { state = state.copy(currency = it.uppercase().take(3)) },
+                        label = { Text(stringResource(R.string.recurring_field_currency)) },
+                        singleLine = true,
+                        modifier = Modifier.width(110.dp)
+                    )
+                }
+
+                // Type: Expense / Income
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                ) {
+                    FilterChip(
+                        selected = state.transactionType == TransactionType.EXPENSE,
+                        onClick = { state = state.copy(transactionType = TransactionType.EXPENSE) },
+                        label = { Text(stringResource(R.string.recurring_expense)) }
+                    )
+                    FilterChip(
+                        selected = state.transactionType == TransactionType.INCOME,
+                        onClick = { state = state.copy(transactionType = TransactionType.INCOME) },
+                        label = { Text(stringResource(R.string.recurring_income)) }
+                    )
+                }
+
+                // Category dropdown
+                ExposedDropdownMenuBox(
+                    expanded = categoryExpanded,
+                    onExpandedChange = { categoryExpanded = it }
+                ) {
+                    OutlinedTextField(
+                        value = state.category,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text(stringResource(R.string.recurring_field_category)) },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(categoryExpanded) },
+                        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
+                    )
+                    ExposedDropdownMenu(
+                        expanded = categoryExpanded,
+                        onDismissRequest = { categoryExpanded = false }
+                    ) {
+                        categoryNames.forEach { name ->
+                            DropdownMenuItem(
+                                text = { Text(name) },
+                                onClick = {
+                                    state = state.copy(category = name)
+                                    categoryExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                // Frequency dropdown
+                ExposedDropdownMenuBox(
+                    expanded = freqExpanded,
+                    onExpandedChange = { freqExpanded = it }
+                ) {
+                    OutlinedTextField(
+                        value = state.frequency.label(),
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text(stringResource(R.string.recurring_field_frequency)) },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(freqExpanded) },
+                        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
+                    )
+                    ExposedDropdownMenu(
+                        expanded = freqExpanded,
+                        onDismissRequest = { freqExpanded = false }
+                    ) {
+                        RecurringFrequency.entries.forEach { freq ->
+                            DropdownMenuItem(
+                                text = { Text(freq.label()) },
+                                onClick = {
+                                    state = state.copy(frequency = freq)
+                                    freqExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                // Day selector — depends on cadence
+                when (state.frequency) {
+                    RecurringFrequency.MONTHLY -> {
+                        OutlinedTextField(
+                            value = state.dayOfMonth?.toString() ?: "",
+                            onValueChange = { input ->
+                                val n = input.filter { it.isDigit() }.toIntOrNull()
+                                state = state.copy(dayOfMonth = n?.coerceIn(1, 31))
+                            },
+                            label = { Text(stringResource(R.string.recurring_field_day_of_month)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    RecurringFrequency.WEEKLY -> {
+                        ExposedDropdownMenuBox(
+                            expanded = dowExpanded,
+                            onExpandedChange = { dowExpanded = it }
+                        ) {
+                            OutlinedTextField(
+                                value = state.dayOfWeek?.let { dayOfWeekNames[it - 1] } ?: stringResource(R.string.recurring_day_of_week_any),
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text(stringResource(R.string.recurring_field_day_of_week)) },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(dowExpanded) },
+                                modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
+                            )
+                            ExposedDropdownMenu(
+                                expanded = dowExpanded,
+                                onDismissRequest = { dowExpanded = false }
+                            ) {
+                                dayOfWeekNames.forEachIndexed { index, name ->
+                                    DropdownMenuItem(
+                                        text = { Text(name) },
+                                        onClick = {
+                                            state = state.copy(dayOfWeek = index + 1)
+                                            dowExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    RecurringFrequency.DAILY -> { /* no day selector */ }
+                }
+
+                if (accounts.isNotEmpty()) {
+                    val bankName = state.bankName
+                    val accountLast4 = state.accountLast4
+                    val selectedAccount = accounts.firstOrNull {
+                        it.bankName == bankName && it.accountLast4 == accountLast4
+                    }
+                    val accountLabel: String = selectedAccount?.displayLabel
+                        ?: if (bankName != null && !accountLast4.isNullOrBlank()) {
+                            "$bankName ••$accountLast4"
+                        } else {
+                            bankName ?: stringResource(R.string.recurring_account_cash)
+                        }
+                    ExposedDropdownMenuBox(
+                        expanded = accountExpanded,
+                        onExpandedChange = { accountExpanded = it }
+                    ) {
+                        OutlinedTextField(
+                            value = accountLabel,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text(stringResource(R.string.recurring_field_account)) },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(accountExpanded) },
+                            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = accountExpanded,
+                            onDismissRequest = { accountExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.recurring_account_cash)) },
+                                onClick = {
+                                    state = state.copy(bankName = null, accountLast4 = null, profileId = 1L)
+                                    accountExpanded = false
+                                }
+                            )
+                            accounts.forEach { acct ->
+                                DropdownMenuItem(
+                                    text = { Text(acct.displayLabel) },
+                                    onClick = {
+                                        state = state.copy(
+                                            bankName = acct.bankName,
+                                            accountLast4 = acct.accountLast4,
+                                            profileId = acct.profileId
+                                        )
+                                        accountExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = state.note,
+                    onValueChange = { state = state.copy(note = it) },
+                    label = { Text(stringResource(R.string.recurring_field_note)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(stringResource(R.string.recurring_field_active), style = MaterialTheme.typography.bodyLarge)
+                    Switch(
+                        checked = state.isActive,
+                        onCheckedChange = { state = state.copy(isActive = it) }
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = state.isValid, onClick = { onSave(state) }) { Text(stringResource(R.string.recurring_save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.recurring_cancel)) }
+        }
+    )
+}

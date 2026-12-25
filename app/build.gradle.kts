@@ -1,4 +1,3 @@
-// Mudal fork: modified from PennyWise AI (AGPL-3.0-only) on 2026-10-21 - see NOTICE.
 import java.util.Properties
 import org.gradle.api.tasks.PathSensitivity
 
@@ -11,7 +10,7 @@ plugins {
 }
 
 android {
-    namespace = "com.pennywiseai.tracker"
+    namespace = "com.mudal.tracker"
     compileSdk = 36
     
     buildFeatures {
@@ -33,8 +32,6 @@ android {
         versionName = "2.26.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        
-        buildConfigField("boolean", "IS_FDROID_BUILD", "true")
         
         ndk {
             abiFilters += setOf("arm64-v8a", "armeabi-v7a", "x86_64")
@@ -198,9 +195,6 @@ dependencies {
     implementation(libs.ktor.client.content.negotiation)
     implementation(libs.ktor.serialization.kotlinx.json)
     
-    // Gson for backup/restore
-    implementation(libs.gson)
-    
     // DataStore
     implementation(libs.androidx.datastore.preferences)
 
@@ -247,9 +241,6 @@ dependencies {
     
     // Coil for image loading
     implementation(libs.coil.compose)
-    // On-device QR for split-bill UPI requests (#346): pure-Java encoder, no Play services, no network.
-    implementation(libs.zxing.core)
-
     // Haze blur effects
     implementation(libs.haze)
 
@@ -262,8 +253,6 @@ dependencies {
     // OpenCSV for CSV export
     implementation(libs.opencsv)
 
-    // PDFBox Android for PDF statement parsing
-    implementation(libs.pdfbox.android)
 
 
 

@@ -10,7 +10,7 @@ Queued work cannot send data
 without entitlement.
 
 Open Settings → Developer → Webhooks to send selected financial data to an
-endpoint you control. This is an opt-in exception to PennyWise's on-device data
+endpoint you control. This is an opt-in exception to Mudal's on-device data
 processing. Remote endpoints require HTTPS. HTTP is supported only for
 `localhost` and `127.0.0.1`, for local receivers.
 
@@ -94,14 +94,14 @@ include URLs, response bodies, or header values.
   expense preference. Loan-linked transactions are excluded from totals.
   Expense category amounts use transaction splits.
   Transfers and investments are excluded from the expense summary.
-- Budgets use current active budget windows and PennyWise's existing spending
+- Budgets use current active budget windows and Mudal's existing spending
   calculation, including currency, category, split, and refund rules.
 - Accounts and subscriptions are current snapshots, independent of the
   transaction range. Receivers should replace their selected snapshot sections
   after a complete run, even when those sections contain no records.
 
 Webhook profiles and header credentials are stored in the app's local database
-and are not included in PennyWise's JSON backups. Recreate them after a restore.
+and are not included in Mudal's JSON backups. Recreate them after a restore.
 Hard deletion, delete-all, and SMS reparsing do not retain tombstones for removed
 rows; reconcile the receiver separately after those operations. Daily clock-time
 schedules are not provided; scheduling uses WorkManager intervals.

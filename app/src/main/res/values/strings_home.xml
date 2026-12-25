@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Mudal fork: modified from PennyWise AI (AGPL-3.0-only) on 2026-10-21 - see NOTICE. -->
 <resources>
     <!-- ══ Home screen ══ -->
     <string name="home_transaction_deleted">Transaction deleted</string>
@@ -106,6 +105,9 @@
     <!-- ══ Bottom navigation ══ -->
     <string name="nav_home">Home</string>
     <string name="nav_transactions">Transactions</string>
+    <string name="nav_budgets">Budgets</string>
+    <string name="nav_plans">Goals &amp; Subs</string>
+    <string name="nav_settings">Settings</string>
     <string name="nav_analytics">Analytics</string>
     <string name="nav_chat">Chat</string>
 

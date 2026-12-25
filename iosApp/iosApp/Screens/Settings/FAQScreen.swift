@@ -41,7 +41,7 @@ struct FAQScreen: View {
                         ),
                         FAQItem(
                             question: "What data does the app access?",
-                            answer: "PennyWise only accesses data you manually enter. The app does not access any other app data on your device."
+                            answer: "Mudal only accesses data you manually enter. The app does not access any other app data on your device."
                         ),
                     ]
                 )
@@ -73,11 +73,11 @@ struct FAQScreen: View {
                     items: [
                         FAQItem(
                             question: "Can I add an expense by tapping the back of my phone?",
-                            answer: "Yes. iOS Back Tap can run any shortcut, and PennyWise opens straight to Add Transaction from a link.\n\n1. Open the Shortcuts app and create a new shortcut\n2. Add the \"Open URLs\" action and enter pennywise://add\n3. Name it something like \"Add expense\"\n4. Go to Settings › Accessibility › Touch › Back Tap\n5. Choose Double Tap or Triple Tap, then pick your shortcut\n\nNow a double tap on the back of your phone opens the Add Transaction screen."
+                            answer: "Yes. iOS Back Tap can run any shortcut, and Mudal opens straight to Add Transaction from a link.\n\n1. Open the Shortcuts app and create a new shortcut\n2. Add the \"Open URLs\" action and enter mudal://add\n3. Name it something like \"Add expense\"\n4. Go to Settings › Accessibility › Touch › Back Tap\n5. Choose Double Tap or Triple Tap, then pick your shortcut\n\nNow a double tap on the back of your phone opens the Add Transaction screen."
                         ),
                         FAQItem(
                             question: "Can I trigger quick add from somewhere other than Back Tap?",
-                            answer: "Anything that runs a shortcut can open pennywise://add — put the shortcut on your Home Screen as an icon, in Control Center, or ask Siri for it by name. It works the same way from all of them."
+                            answer: "Anything that runs a shortcut can open mudal://add — put the shortcut on your Home Screen as an icon, in Control Center, or ask Siri for it by name. It works the same way from all of them."
                         ),
                     ]
                 )
@@ -94,7 +94,7 @@ struct FAQScreen: View {
                         .multilineTextAlignment(.center)
 
                     Button {
-                        if let url = URL(string: "https://github.com/nicekid1/pennywiseai-tracker/issues/new/choose") {
+                        if let url = URL(string: "https://github.com/heshan-jj/mudal/issues/new/choose") {
                             UIApplication.shared.open(url)
                         }
                     } label: {

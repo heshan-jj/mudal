@@ -1,9 +1,9 @@
-package com.pennywiseai.parser.core.test
+package com.mudal.parser.core.test
 
-import com.pennywiseai.parser.core.ParsedTransaction
-import com.pennywiseai.parser.core.TransactionType
-import com.pennywiseai.parser.core.bank.BankParser
-import com.pennywiseai.parser.core.bank.BankParserFactory
+import com.mudal.parser.core.ParsedTransaction
+import com.mudal.parser.core.TransactionType
+import com.mudal.parser.core.bank.BankParser
+import com.mudal.parser.core.bank.BankParserFactory
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.DynamicTest.dynamicTest

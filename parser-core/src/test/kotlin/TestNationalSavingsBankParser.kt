@@ -1,8 +1,8 @@
-import com.pennywiseai.parser.core.TransactionType
-import com.pennywiseai.parser.core.bank.NationalSavingsBankParser
-import com.pennywiseai.parser.core.test.ExpectedTransaction
-import com.pennywiseai.parser.core.test.ParserTestCase
-import com.pennywiseai.parser.core.test.ParserTestUtils
+import com.mudal.parser.core.TransactionType
+import com.mudal.parser.core.bank.NationalSavingsBankParser
+import com.mudal.parser.core.test.ExpectedTransaction
+import com.mudal.parser.core.test.ParserTestCase
+import com.mudal.parser.core.test.ParserTestUtils
 import org.junit.jupiter.api.*
 import java.math.BigDecimal
 
