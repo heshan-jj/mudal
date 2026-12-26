@@ -39,6 +39,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.mudal.tracker.presentation.add.ReceiptPickerSection
+import com.mudal.tracker.ui.components.cards.MudalCardV2
 import com.mudal.tracker.ui.effects.overScrollVertical
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -672,16 +673,13 @@ private fun TransactionReceipt(
         verticalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {
         // ── Hero Header ──
-        Surface(
+        MudalCardV2(
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            tonalElevation = Dimensions.Elevation.raisedCard
+            contentPadding = Spacing.lg
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = Spacing.lg, vertical = Spacing.lg),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 val heroIconModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null) {
@@ -720,7 +718,7 @@ private fun TransactionReceipt(
 
                 Spacer(modifier = Modifier.height(Spacing.sm))
 
-                // Transaction type chip
+                // Transaction type & Loan chips side-by-side
                 val typeLabel = transaction.transactionType.name.lowercase().let { s ->
                     if (s.isEmpty()) s else s.substring(0, 1).uppercase() + s.substring(1)
                 }
@@ -731,100 +729,106 @@ private fun TransactionReceipt(
                     TransactionType.TRANSFER -> Icons.Default.SwapHoriz
                     TransactionType.INVESTMENT -> Icons.AutoMirrored.Filled.ShowChart
                 }
-                SuggestionChip(
-                    onClick = {},
-                    label = {
-                        Text(
-                            text = typeLabel,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    },
-                    icon = {
-                        Icon(
-                            typeIcon,
-                            contentDescription = null,
-                            modifier = Modifier.size(Dimensions.Icon.small),
-                            tint = typeColor
-                        )
-                    },
-                    colors = SuggestionChipDefaults.suggestionChipColors(
-                        containerColor = typeColor.copy(alpha = 0.12f),
-                        labelColor = typeColor,
-                        iconContentColor = typeColor
-                    ),
-                    border = null as androidx.compose.foundation.BorderStroke?
-                )
-
-                // Loan chip
                 val isDarkTheme = isSystemInDarkTheme()
                 val loanColor = if (isDarkTheme) loan_dark else loan_light
-                Spacer(modifier = Modifier.height(Spacing.xs))
-                if (loan != null) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
-                    ) {
+
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                    itemVerticalAlignment = Alignment.CenterVertically
+                ) {
+                    SuggestionChip(
+                        onClick = {},
+                        label = {
+                            Text(
+                                text = typeLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        },
+                        icon = {
+                            Icon(
+                                typeIcon,
+                                contentDescription = null,
+                                modifier = Modifier.size(Dimensions.Icon.small),
+                                tint = typeColor
+                            )
+                        },
+                        colors = SuggestionChipDefaults.suggestionChipColors(
+                            containerColor = typeColor.copy(alpha = 0.12f),
+                            labelColor = typeColor,
+                            iconContentColor = typeColor
+                        ),
+                        border = null as androidx.compose.foundation.BorderStroke?
+                    )
+
+                    if (loan != null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+                        ) {
+                            SuggestionChip(
+                                onClick = { onNavigateToLoanDetail(loan.id) },
+                                label = {
+                                    Text(
+                                        text = if (loan.direction == LoanDirection.LENT)
+                                            stringResource(R.string.txn_detail_loan_lent_to, loan.personName) else stringResource(R.string.txn_detail_loan_borrowed_from, loan.personName),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                },
+                                icon = {
+                                    Icon(
+                                        Icons.Default.SwapHoriz,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(Dimensions.Icon.small),
+                                        tint = loanColor
+                                    )
+                                },
+                                colors = SuggestionChipDefaults.suggestionChipColors(
+                                    containerColor = loanColor.copy(alpha = 0.12f),
+                                    labelColor = loanColor,
+                                    iconContentColor = loanColor
+                                ),
+                                border = null
+                            )
+                            // Unmark-as-loan (#444): removes the loan link; deletes the
+                            // loan too if no other transactions are linked.
+                            IconButton(onClick = onUnmarkLoanClick) {
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = stringResource(R.string.txn_detail_unmark_loan),
+                                    modifier = Modifier.size(Dimensions.Icon.small),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    } else if (transaction.lentSharesTotal == null) {
+                        // A split bill (#346) is already on Loans, one share per person.
                         SuggestionChip(
-                            onClick = { onNavigateToLoanDetail(loan.id) },
+                            onClick = { viewModel.showMarkAsLoanSheet() },
                             label = {
                                 Text(
-                                    text = if (loan.direction == LoanDirection.LENT)
-                                        stringResource(R.string.txn_detail_loan_lent_to, loan.personName) else stringResource(R.string.txn_detail_loan_borrowed_from, loan.personName),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold
+                                    text = stringResource(R.string.txn_detail_mark_as_loan),
+                                    style = MaterialTheme.typography.labelMedium
                                 )
                             },
                             icon = {
                                 Icon(
                                     Icons.Default.SwapHoriz,
                                     contentDescription = null,
-                                    modifier = Modifier.size(Dimensions.Icon.small),
-                                    tint = loanColor
+                                    modifier = Modifier.size(Dimensions.Icon.small)
                                 )
                             },
                             colors = SuggestionChipDefaults.suggestionChipColors(
-                                containerColor = loanColor.copy(alpha = 0.12f),
-                                labelColor = loanColor,
-                                iconContentColor = loanColor
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                iconContentColor = MaterialTheme.colorScheme.onSurfaceVariant
                             ),
-                            border = null
+                            border = null as androidx.compose.foundation.BorderStroke?
                         )
-                        // Unmark-as-loan (#444): removes the loan link; deletes the
-                        // loan too if no other transactions are linked.
-                        IconButton(onClick = onUnmarkLoanClick) {
-                            Icon(
-                                Icons.Default.Close,
-                                contentDescription = stringResource(R.string.txn_detail_unmark_loan),
-                                modifier = Modifier.size(Dimensions.Icon.small),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
                     }
-                } else if (transaction.lentSharesTotal == null) {
-                    // A split bill (#346) is already on Loans, one share per person.
-                    SuggestionChip(
-                        onClick = { viewModel.showMarkAsLoanSheet() },
-                        label = {
-                            Text(
-                                text = stringResource(R.string.txn_detail_mark_as_loan),
-                                style = MaterialTheme.typography.labelMedium
-                            )
-                        },
-                        icon = {
-                            Icon(
-                                Icons.Default.SwapHoriz,
-                                contentDescription = null,
-                                modifier = Modifier.size(Dimensions.Icon.small)
-                            )
-                        },
-                        colors = SuggestionChipDefaults.suggestionChipColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            iconContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        ),
-                        border = null as androidx.compose.foundation.BorderStroke?
-                    )
                 }
 
                 Spacer(modifier = Modifier.height(Spacing.sm))
@@ -852,18 +856,12 @@ private fun TransactionReceipt(
 
         // ── Exclude from analytics (#451) ── placed above the detail rows so its
         // Switch never sits under the bottom-right floating action buttons.
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp)),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            shape = RoundedCornerShape(12.dp)
+        MudalCardV2(
+            modifier = Modifier.fillMaxWidth(),
+            onClick = { viewModel.setExcludedFromAnalytics(!transaction.excludedFromAnalytics) }
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { viewModel.setExcludedFromAnalytics(!transaction.excludedFromAnalytics) }
-                    .padding(Spacing.md),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {
@@ -899,6 +897,7 @@ private fun TransactionReceipt(
         splitWith()
 
         // ── Details Section ──
+        MudalCardV2(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth()) {
             // Date & Time
             DetailInfoRow(
@@ -983,22 +982,30 @@ private fun TransactionReceipt(
                     ) {
                         OutlinedButton(
                             onClick = { viewModel.createSubscriptionFromTransaction() },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = Dimensions.Component.minTouchTarget),
+                            contentPadding = PaddingValues(horizontal = Spacing.sm, vertical = Spacing.xs)
                         ) {
                             Text(
                                 text = stringResource(R.string.txn_detail_track_subscription),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                maxLines = 2,
+                                softWrap = true,
+                                textAlign = TextAlign.Center
                             )
                         }
                         OutlinedButton(
                             onClick = { viewModel.createTemplateFromTransaction() },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = Dimensions.Component.minTouchTarget),
+                            contentPadding = PaddingValues(horizontal = Spacing.sm, vertical = Spacing.xs)
                         ) {
                             Text(
                                 text = stringResource(R.string.txn_detail_make_recurring_template),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                maxLines = 2,
+                                softWrap = true,
+                                textAlign = TextAlign.Center
                             )
                         }
                     }
@@ -1116,6 +1123,7 @@ private fun TransactionReceipt(
                     value = it
                 )
             }
+        }
         }
 
         // ── Receipt Section ──

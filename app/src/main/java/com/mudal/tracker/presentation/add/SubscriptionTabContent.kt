@@ -164,21 +164,27 @@ fun SubscriptionTabContent(
 
             // Amount row: currency + amount
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                 verticalAlignment = Alignment.Top
             ) {
                 ExposedDropdownMenuBox(
                     expanded = showCurrencyMenu,
                     onExpandedChange = { showCurrencyMenu = it },
-                    modifier = Modifier.width(130.dp)
+                    modifier = Modifier
+                        .width(130.dp)
+                        .fillMaxHeight()
                 ) {
                     TextField(
                         value = "${CurrencyFormatter.getCurrencySymbol(uiState.currency)} ${uiState.currency}",
                         onValueChange = {},
                         readOnly = true,
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showCurrencyMenu) },
-                        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable),
                         singleLine = true,
                         shape = subFullShape,
                         colors = subFilledColors()
@@ -207,7 +213,9 @@ fun SubscriptionTabContent(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     isError = uiState.amountError != null,
                     supportingText = uiState.amountError?.let { { Text(it.asString()) } },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
                     singleLine = true,
                     shape = subFullShape,
                     colors = subFilledColors()
@@ -216,14 +224,18 @@ fun SubscriptionTabContent(
 
             // Billing cycle + Next payment date row
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Billing cycle
                 ExposedDropdownMenuBox(
                     expanded = showBillingCycleMenu,
                     onExpandedChange = { showBillingCycleMenu = it },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
                 ) {
                     TextField(
                         value = billingCycleLabel(uiState.billingCycle),
@@ -234,9 +246,10 @@ fun SubscriptionTabContent(
                         trailingIcon = { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null) },
                         modifier = Modifier
                             .fillMaxWidth()
+                            .fillMaxHeight()
                             .menuAnchor(MenuAnchorType.PrimaryNotEditable),
                         singleLine = true,
-                        shape = subFullShape,
+                        shape = MaterialTheme.shapes.large,
                         colors = subFilledColors()
                     )
 
@@ -262,9 +275,10 @@ fun SubscriptionTabContent(
                 Box(
                     modifier = Modifier
                         .weight(1f)
+                        .fillMaxHeight()
                         .background(
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            shape = RoundedCornerShape(Dimensions.CornerRadius.medium)
+                            shape = MaterialTheme.shapes.large
                         )
                         .padding(Spacing.sm)
                         .clickable(

@@ -29,6 +29,7 @@ import com.mudal.tracker.data.database.entity.LoanEntity
 import com.mudal.tracker.data.database.entity.LoanStatus
 import com.mudal.tracker.ui.components.CustomTitleTopAppBar
 import com.mudal.tracker.ui.components.cards.MudalCardV2
+import com.mudal.tracker.ui.components.cards.SectionHeaderV2
 import com.mudal.tracker.ui.effects.overScrollVertical
 import com.mudal.tracker.ui.effects.rememberOverscrollFlingBehavior
 import com.mudal.tracker.ui.theme.*
@@ -148,11 +149,9 @@ fun LoansScreen(
 
             if (activePeople.isNotEmpty()) {
                 item {
-                    Text(
-                        stringResource(R.string.loans_section_active),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = Spacing.xs)
+                    SectionHeaderV2(
+                        title = stringResource(R.string.loans_section_active),
+                        topSpacing = Spacing.none
                     )
                 }
                 personItems(activePeople, expandedPeople, onToggle = ::toggle, onNavigateToLoanDetail, onSettleUp = { settleUpPerson = it })
@@ -220,7 +219,7 @@ private fun LoanPersonRow(
 ) {
     val isDark = isSystemInDarkTheme()
     val owedColor = if (isDark) loan_dark else loan_light
-    val oweColor = if (isDark) income_dark else income_light
+    val oweColor = MaterialTheme.colorScheme.income
     // Tint the avatar by the first open balance's direction; grey once all settled.
     val accent = person.net.values.firstOrNull()?.let { if (it.isOwedToYou) owedColor else oweColor }
         ?: MaterialTheme.colorScheme.onSurfaceVariant

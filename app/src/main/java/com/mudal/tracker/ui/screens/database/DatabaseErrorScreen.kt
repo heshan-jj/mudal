@@ -17,8 +17,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import com.mudal.tracker.R
+import com.mudal.tracker.ui.components.cards.MudalCardV2
+import com.mudal.tracker.ui.theme.Dimensions
+import com.mudal.tracker.ui.theme.Spacing
 
 @Composable
 fun DatabaseErrorScreen(
@@ -41,7 +43,7 @@ fun DatabaseErrorScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(24.dp)
+                .padding(Dimensions.Padding.dialog)
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
@@ -50,10 +52,10 @@ fun DatabaseErrorScreen(
                 imageVector = Icons.Default.Lock,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.error,
-                modifier = Modifier.size(64.dp)
+                modifier = Modifier.size(Dimensions.Icon.emptyStateContainer)
             )
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(Spacing.lg))
 
             Text(
                 text = stringResource(R.string.db_error_title),
@@ -63,7 +65,7 @@ fun DatabaseErrorScreen(
                 color = MaterialTheme.colorScheme.onSurface
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Spacing.smd))
 
             Text(
                 text = stringResource(R.string.db_error_message),
@@ -73,10 +75,13 @@ fun DatabaseErrorScreen(
             )
 
             if (errorMessage.isNotBlank() || !actionError.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(12.dp))
-                Surface(
-                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f),
-                    shape = MaterialTheme.shapes.medium
+                Spacer(modifier = Modifier.height(Spacing.smd))
+                MudalCardV2(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer
+                    ),
+                    contentPadding = Spacing.smd,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = listOfNotNull(
@@ -86,56 +91,56 @@ fun DatabaseErrorScreen(
                         style = MaterialTheme.typography.bodySmall,
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.padding(12.dp)
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(36.dp))
+            Spacer(modifier = Modifier.height(Spacing.xl))
 
             Button(
                 onClick = { filePickerLauncher.launch(arrayOf("application/json", "*/*")) },
                 enabled = !isWorking,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
+                    .height(Dimensions.Component.buttonHeight),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary
                 )
             ) {
                 if (isWorking) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(Dimensions.Icon.inline),
+                        strokeWidth = Spacing.xxs,
                         color = MaterialTheme.colorScheme.onPrimary
                     )
                 } else {
                     Icon(Icons.Default.Restore, contentDescription = null)
                 }
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(Spacing.sm))
                 Text(
                     text = stringResource(R.string.db_error_restore_backup),
-                    style = MaterialTheme.typography.titleMedium
+                    style = MaterialTheme.typography.labelLarge
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(Spacing.md))
 
             OutlinedButton(
                 onClick = { showResetConfirmDialog = true },
                 enabled = !isWorking,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
+                    .height(Dimensions.Component.buttonHeight),
                 colors = ButtonDefaults.outlinedButtonColors(
                     contentColor = MaterialTheme.colorScheme.error
                 )
             ) {
                 Icon(Icons.Default.Warning, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(Spacing.sm))
                 Text(
                     text = stringResource(R.string.db_error_reset_db),
-                    style = MaterialTheme.typography.titleMedium
+                    style = MaterialTheme.typography.labelLarge
                 )
             }
         }

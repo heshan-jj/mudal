@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import com.mudal.tracker.ui.effects.overScrollVertical
 import com.mudal.tracker.ui.effects.rememberOverscrollFlingBehavior
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
@@ -94,6 +93,24 @@ fun ChatScreen(
                 scrollBehaviorSmall = scrollBehaviorSmall,
                 scrollBehaviorLarge = scrollBehaviorLarge,
                 title = stringResource(R.string.chat_title),
+                actionContent = {
+                    if (messages.isNotEmpty()) {
+                        TextButton(
+                            onClick = { viewModel.clearChat() },
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error
+                            )
+                        ) {
+                            Icon(
+                                Icons.Default.Delete,
+                                contentDescription = null,
+                                modifier = Modifier.size(Dimensions.Icon.small)
+                            )
+                            Spacer(modifier = Modifier.width(Spacing.xs))
+                            Text(stringResource(R.string.chat_clear_chat))
+                        }
+                    }
+                },
                 hazeState = hazeState
             )
         }
@@ -113,19 +130,18 @@ fun ChatScreen(
                 contentAlignment = Alignment.Center
             ) {
                 MudalCardV2(
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = Dimensions.Padding.dialog
                 ) {
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(Spacing.lg),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(Spacing.md)
                     ) {
                         Icon(
                             Icons.Default.AutoAwesome,
                             contentDescription = null,
-                            modifier = Modifier.size(56.dp),
+                            modifier = Modifier.size(Dimensions.Icon.emptyStateContainer),
                             tint = MaterialTheme.colorScheme.primary
                         )
                         Text(
@@ -170,8 +186,8 @@ fun ChatScreen(
                                     localContext.startActivity(intent)
                                 }
                             ) {
-                                Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(Dimensions.Icon.small))
+                                Spacer(modifier = Modifier.width(Spacing.xs))
                                 Text("Get Free Key")
                             }
                             Button(
@@ -211,44 +227,6 @@ fun ChatScreen(
                                 usagePercent = chatStats.contextUsagePercent,
                                 onClearChat = { viewModel.clearChat() }
                             )
-                        }
-
-                        // Clear chat button when there are messages
-                        AnimatedVisibility(
-                            visible = messages.isNotEmpty(),
-                            enter = expandVertically() + fadeIn(),
-                            exit = shrinkVertically() + fadeOut()
-                        ) {
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                color = MaterialTheme.colorScheme.surface,
-                                tonalElevation = 1.dp
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(
-                                            horizontal = Dimensions.Padding.content,
-                                            vertical = Spacing.sm
-                                        ),
-                                    horizontalArrangement = Arrangement.End
-                                ) {
-                                    TextButton(
-                                        onClick = { viewModel.clearChat() },
-                                        colors = ButtonDefaults.textButtonColors(
-                                            contentColor = MaterialTheme.colorScheme.error
-                                        )
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Delete,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(Dimensions.Icon.small)
-                                        )
-                                        Spacer(modifier = Modifier.width(Spacing.xs))
-                                        Text(stringResource(R.string.chat_clear_chat))
-                                    }
-                                }
-                            }
                         }
 
                         // Messages list
@@ -697,7 +675,7 @@ fun TypingIndicator(
                             .size(8.dp)
                             .background(
                                 color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = alpha),
-                                shape = RoundedCornerShape(50)
+                                shape = CircleShape
                             )
                     )
                 }

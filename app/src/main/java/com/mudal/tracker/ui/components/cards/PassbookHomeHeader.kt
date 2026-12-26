@@ -8,7 +8,6 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -20,7 +19,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -56,9 +54,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -79,7 +75,10 @@ import com.mudal.tracker.ui.theme.MudalText
 import com.mudal.tracker.ui.theme.MudalTheme
 import com.mudal.tracker.ui.theme.Spacing
 import com.mudal.tracker.ui.theme.expense_dark
+import com.mudal.tracker.ui.theme.expense_light
 import com.mudal.tracker.ui.theme.income_dark
+import com.mudal.tracker.ui.theme.income_light
+import com.mudal.tracker.ui.theme.mudal_green
 import com.mudal.tracker.ui.theme.mudal_green_strong
 import com.mudal.tracker.ui.theme.mudal_mint
 import com.mudal.tracker.ui.theme.mudal_passbook_dark
@@ -136,6 +135,7 @@ fun PassbookHomeHeader(
     onScanSms: () -> Unit,
     onLongPressScanSms: () -> Unit,
     onScanButtonPositioned: (Rect) -> Unit,
+    @Suppress("UNUSED_PARAMETER") onAddClick: () -> Unit = {}, // Quick-add lives in the floating pill dock
     modifier: Modifier = Modifier,
 ) {
     val isDark = LocalIsDarkTheme.current
@@ -143,7 +143,7 @@ fun PassbookHomeHeader(
     var isExpanded by rememberSaveable { mutableStateOf(false) }
     var showProfileFilterMenu by remember { mutableStateOf(false) }
 
-    // Keep status-bar icons light over the dark forest-green Passbook Header in light mode.
+    // Keep status-bar icons light over the dark forest-green slim header band in light mode.
     if (!view.isInEditMode) {
         DisposableEffect(isDark, view) {
             val window = (view.context as? Activity)?.window
@@ -163,9 +163,17 @@ fun PassbookHomeHeader(
 
     val headerContainerColor = if (isDark) mudal_passbook_dark else mudal_green_strong
     val onHeaderPrimary = Color.White
-    val onHeaderMuted = Color.White.copy(alpha = 0.78f)
-    val onHeaderHairline = Color.White.copy(alpha = 0.16f)
     val chipFill = Color.White.copy(alpha = 0.12f)
+
+    val cardOnPrimary = MaterialTheme.colorScheme.onSurface
+    val cardOnMuted = MaterialTheme.colorScheme.onSurfaceVariant
+    val cardHairline = MaterialTheme.colorScheme.outlineVariant.copy(
+        alpha = ledgerCardBorderAlpha(isDark)
+    )
+    val incomeColor = if (isDark) mudal_mint else mudal_green
+    val expenseColor = if (isDark) expense_dark else expense_light
+    val accentFill = if (isDark) mudal_mint.copy(alpha = 0.12f) else mudal_green.copy(alpha = 0.10f)
+    val accentText = if (isDark) mudal_mint else mudal_green_strong
 
     val today = LocalDate.now()
     val (daysLeft, hour) = remember(today, cycleEnd) {
@@ -194,30 +202,47 @@ fun PassbookHomeHeader(
         stringResource(R.string.balance_card_change_less, absPercent)
     }
 
-    Surface(
+    val secondaryMetric = resolveSecondaryMetric(hasAccounts = accountBalances.isNotEmpty())
+    val secondaryLabel = when (secondaryMetric) {
+        PassbookSecondaryMetric.TOTAL_BALANCE -> stringResource(R.string.balance_card_total)
+        PassbookSecondaryMetric.NET_CASH_FLOW -> "Net"
+    }
+    val secondaryRaw = when (secondaryMetric) {
+        PassbookSecondaryMetric.TOTAL_BALANCE ->
+            "${CurrencyFormatter.formatCurrency(totalBalance, currency)}${if (isApproximate) "*" else ""}"
+        PassbookSecondaryMetric.NET_CASH_FLOW ->
+            CurrencyFormatter.formatCurrency(currentMonthTotal, currency)
+    }
+
+    Column(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(
-            bottomStart = Dimensions.CornerRadius.passbookBottom,
-            bottomEnd = Dimensions.CornerRadius.passbookBottom
-        ),
-        color = headerContainerColor,
-        border = if (isDark) {
-            BorderStroke(
-                width = Dimensions.Component.hairlineBorder,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = ledgerCardBorderAlpha(isDark = true))
-            )
-        } else null
+        verticalArrangement = Arrangement.spacedBy(Spacing.smd)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = Dimensions.Padding.content, vertical = Spacing.md)
-                .animateContentSize(animationSpec = tween(Dimensions.Animation.medium))
+        // ── Slim Forest-Green Header Band ─────────────────────────────────
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(
+                bottomStart = Dimensions.CornerRadius.passbookBottom,
+                bottomEnd = Dimensions.CornerRadius.passbookBottom
+            ),
+            color = headerContainerColor,
+            border = if (isDark) {
+                BorderStroke(
+                    width = Dimensions.Component.hairlineBorder,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = ledgerCardBorderAlpha(isDark = true))
+                )
+            } else null
         ) {
-            // ── Top Utility Row ───────────────────────────────────────────
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(
+                        start = Dimensions.Padding.content,
+                        end = Spacing.sm,
+                        top = Spacing.sm,
+                        bottom = Spacing.smd
+                    ),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -233,8 +258,46 @@ fun PassbookHomeHeader(
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xxs)
                 ) {
+                    // Sync SMS moved into top toolbar to keep the hero cards calm;
+                    // preserves spotlight target and long-press full resync.
+                    Box(
+                        modifier = Modifier
+                            .spotlightTarget(onScanButtonPositioned)
+                            .defaultMinSize(
+                                minWidth = Dimensions.Component.minTouchTarget,
+                                minHeight = Dimensions.Component.minTouchTarget
+                            )
+                            .clip(CircleShape)
+                            .combinedClickable(
+                                role = Role.Button,
+                                onClick = onScanSms,
+                                onLongClick = {
+                                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                    onLongPressScanSms()
+                                }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(Dimensions.Component.iconButton)
+                                .clip(CircleShape)
+                                .background(chipFill),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Sync,
+                                contentDescription = stringResource(R.string.home_fab_sync),
+                                tint = onHeaderPrimary,
+                                modifier = Modifier
+                                    .size(Dimensions.Icon.inline)
+                                    .then(if (isScanning) Modifier.rotate(scanRotation) else Modifier)
+                            )
+                        }
+                    }
+
                     Box {
                         IconButton(
                             onClick = { showProfileFilterMenu = true },
@@ -291,19 +354,34 @@ fun PassbookHomeHeader(
                     }
                 }
             }
+        }
 
-            Spacer(modifier = Modifier.height(Spacing.md))
+        // ── Paper Summary Cards (Option 3) ────────────────────────────────
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Dimensions.Padding.content),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+        ) {
+            if (showNewUserSyncHint) {
+                Text(
+                    text = stringResource(R.string.home_fab_sync_hint),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = cardOnMuted,
+                    modifier = Modifier.padding(horizontal = Spacing.xs)
+                )
+            }
 
-            // ── Hero Spending Block (tap to expand breakdown) ──────────────
-            Column(
+            // Hero Spending Paper Card (tap to expand breakdown)
+            MudalCardV2(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.medium)
-                    .clickable {
-                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                        isExpanded = !isExpanded
-                    }
-                    .padding(vertical = Spacing.xs)
+                    .animateContentSize(animationSpec = tween(Dimensions.Animation.medium)),
+                onClick = {
+                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    isExpanded = !isExpanded
+                },
+                contentPadding = Dimensions.Padding.card
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -316,9 +394,10 @@ fun PassbookHomeHeader(
                         horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                     ) {
                         Text(
-                            text = stringResource(R.string.balance_card_this_month),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = onHeaderMuted,
+                            text = stringResource(R.string.balance_card_this_month).uppercase(Locale.getDefault()),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = cardOnMuted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
@@ -327,12 +406,12 @@ fun PassbookHomeHeader(
                             Surface(
                                 onClick = onCurrencyClick,
                                 shape = CircleShape,
-                                color = chipFill
+                                color = accentFill
                             ) {
                                 Text(
                                     text = if (isUnifiedMode) "$currency ≈" else currency,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = mudal_mint,
+                                    color = accentText,
                                     maxLines = 1,
                                     modifier = Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xxs)
                                 )
@@ -346,24 +425,22 @@ fun PassbookHomeHeader(
                                 view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                                 onToggleBalanceVisibility()
                             },
-                            modifier = Modifier.defaultMinSize(
-                                minWidth = Dimensions.Component.minTouchTarget,
-                                minHeight = Dimensions.Component.minTouchTarget
-                            )
+                            modifier = Modifier.size(Dimensions.Icon.large)
                         ) {
                             Icon(
                                 imageVector = if (isBalanceHidden) Icons.Default.VisibilityOff else Icons.Default.Visibility,
                                 contentDescription = stringResource(
                                     if (isBalanceHidden) R.string.balance_show else R.string.balance_hide
                                 ),
-                                tint = onHeaderMuted,
+                                tint = cardOnMuted,
                                 modifier = Modifier.size(Dimensions.Icon.inline)
                             )
                         }
+                        Spacer(modifier = Modifier.width(Spacing.xxs))
                         Icon(
                             imageVector = Icons.Default.KeyboardArrowDown,
                             contentDescription = null,
-                            tint = onHeaderMuted,
+                            tint = cardOnMuted,
                             modifier = Modifier
                                 .size(Dimensions.Icon.inline)
                                 .rotate(chevronRotation)
@@ -371,11 +448,13 @@ fun PassbookHomeHeader(
                     }
                 }
 
+                Spacer(modifier = Modifier.height(Spacing.xs))
+
                 val heroFormatted = formatPassbookAmount(
                     formatted = CurrencyFormatter.formatCurrency(currentMonthExpenses, currency),
                     isHidden = isBalanceHidden
                 )
-                val heroStyle = MudalText.heroAmount.copy(color = onHeaderPrimary)
+                val heroStyle = MudalText.heroAmount.copy(color = cardOnPrimary)
                 BasicText(
                     text = heroFormatted,
                     style = heroStyle,
@@ -388,43 +467,48 @@ fun PassbookHomeHeader(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Spacer(modifier = Modifier.height(Spacing.xs))
-
-                Surface(
-                    shape = CircleShape,
-                    color = chipFill
-                ) {
-                    Text(
-                        text = changeText,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (isMoreSpending) Color(0xFFFFD6CE) else mudal_mint,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs)
-                    )
+                if (!isBalanceHidden) {
+                    Spacer(modifier = Modifier.height(Spacing.xs))
+                    Surface(
+                        shape = CircleShape,
+                        color = if (isMoreSpending) {
+                            expenseColor.copy(alpha = 0.12f)
+                        } else {
+                            accentFill
+                        }
+                    ) {
+                        Text(
+                            text = changeText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isMoreSpending) expenseColor else accentText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs)
+                        )
+                    }
                 }
 
-                // ── Expanded Breakdown ─────────────────────────────────────
+                // ── Expanded Breakdown ────────────────────────────────────
                 if (isExpanded) {
                     Spacer(modifier = Modifier.height(Spacing.md))
 
                     if (spendingHistory.size >= 2) {
                         BalanceSparkline(
                             data = spendingHistory,
-                            lineColor = mudal_mint,
+                            lineColor = incomeColor,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(64.dp),
                             currency = currency,
                             isBalanceHidden = isBalanceHidden,
                             comparisonData = lastMonthSpendingHistory.takeIf { it.size >= 2 },
-                            comparisonLineColor = Color.White.copy(alpha = 0.35f),
-                            labelColor = onHeaderMuted
+                            comparisonLineColor = cardOnMuted.copy(alpha = 0.4f),
+                            labelColor = cardOnMuted
                         )
                         Spacer(modifier = Modifier.height(Spacing.sm))
                     }
 
-                    HorizontalDivider(color = onHeaderHairline)
+                    HorizontalDivider(color = cardHairline)
                     Spacer(modifier = Modifier.height(Spacing.sm))
 
                     FlowRow(
@@ -435,36 +519,44 @@ fun PassbookHomeHeader(
                         PassbookExpandedStat(
                             label = "Income",
                             value = formatPassbookAmount(CurrencyFormatter.formatCurrency(currentMonthIncome, currency), isBalanceHidden),
-                            accentColor = income_dark
+                            accentColor = if (isDark) income_dark else income_light,
+                            labelColor = cardOnMuted,
+                            valueColor = cardOnPrimary
                         )
                         PassbookExpandedStat(
                             label = "Expenses",
                             value = formatPassbookAmount(CurrencyFormatter.formatCurrency(currentMonthExpenses, currency), isBalanceHidden),
-                            accentColor = expense_dark
+                            accentColor = expenseColor,
+                            labelColor = cardOnMuted,
+                            valueColor = cardOnPrimary
                         )
                         if (currentMonthLent > BigDecimal.ZERO) {
                             PassbookExpandedStat(
                                 label = "Lent",
                                 value = formatPassbookAmount(CurrencyFormatter.formatCurrency(currentMonthLent, currency), isBalanceHidden),
-                                accentColor = Color(0xFFFFB68E)
+                                accentColor = Color(0xFFFFB68E),
+                                labelColor = cardOnMuted,
+                                valueColor = cardOnPrimary
                             )
                         }
                         PassbookExpandedStat(
                             label = "Saved",
                             value = formatPassbookAmount(CurrencyFormatter.formatCurrency(currentMonthTotal, currency), isBalanceHidden),
-                            accentColor = mudal_mint
+                            accentColor = incomeColor,
+                            labelColor = cardOnMuted,
+                            valueColor = cardOnPrimary
                         )
                     }
 
                     if (accountBalances.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(Spacing.sm))
-                        HorizontalDivider(color = onHeaderHairline)
+                        HorizontalDivider(color = cardHairline)
                         Spacer(modifier = Modifier.height(Spacing.sm))
 
                         Text(
                             text = stringResource(R.string.balance_card_accounts),
                             style = MaterialTheme.typography.labelMedium,
-                            color = onHeaderMuted
+                            color = cardOnMuted
                         )
                         Spacer(modifier = Modifier.height(Spacing.xs))
 
@@ -484,7 +576,7 @@ fun PassbookHomeHeader(
                                         "${account.bankName} •• ${account.accountLast4}"
                                     },
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = onHeaderPrimary,
+                                    color = cardOnPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
@@ -493,7 +585,7 @@ fun PassbookHomeHeader(
                                 Text(
                                     text = formatPassbookAmount(account.formatBalance(), isBalanceHidden),
                                     style = MudalText.amountRow,
-                                    color = onHeaderPrimary
+                                    color = cardOnPrimary
                                 )
                             }
                         }
@@ -503,7 +595,7 @@ fun PassbookHomeHeader(
                             Text(
                                 text = stringResource(R.string.balance_card_credit_cards),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = onHeaderMuted
+                                color = cardOnMuted
                             )
                             creditCards.forEach { card ->
                                 Row(
@@ -517,7 +609,7 @@ fun PassbookHomeHeader(
                                     Text(
                                         text = "${card.bankName} •• ${card.accountLast4}",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = onHeaderPrimary,
+                                        color = cardOnPrimary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f)
@@ -529,7 +621,7 @@ fun PassbookHomeHeader(
                                             isBalanceHidden
                                         ),
                                         style = MudalText.amountRow,
-                                        color = onHeaderPrimary
+                                        color = cardOnPrimary
                                     )
                                 }
                             }
@@ -540,7 +632,7 @@ fun PassbookHomeHeader(
                             Text(
                                 text = stringResource(R.string.balance_card_approximate_note),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFFFFD6CE)
+                                color = expenseColor
                             )
                         }
                     }
@@ -549,51 +641,38 @@ fun PassbookHomeHeader(
                     Surface(
                         onClick = onShowBreakdown,
                         shape = CircleShape,
-                        color = chipFill
+                        color = accentFill
                     ) {
                         Text(
                             text = "View breakdown",
                             style = MaterialTheme.typography.labelMedium,
-                            color = mudal_mint,
+                            color = accentText,
                             modifier = Modifier.padding(horizontal = Spacing.smd, vertical = Spacing.xs)
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(Spacing.smd))
-            HorizontalDivider(color = onHeaderHairline)
-            Spacer(modifier = Modifier.height(Spacing.smd))
-
-            // ── Summary & Inline Scan SMS Strip ───────────────────────────
-            val secondaryMetric = resolveSecondaryMetric(hasAccounts = accountBalances.isNotEmpty())
-            val secondaryLabel = when (secondaryMetric) {
-                PassbookSecondaryMetric.TOTAL_BALANCE -> stringResource(R.string.balance_card_total)
-                PassbookSecondaryMetric.NET_CASH_FLOW -> "Net"
-            }
-            val secondaryRaw = when (secondaryMetric) {
-                PassbookSecondaryMetric.TOTAL_BALANCE ->
-                    "${CurrencyFormatter.formatCurrency(totalBalance, currency)}${if (isApproximate) "*" else ""}"
-                PassbookSecondaryMetric.NET_CASH_FLOW ->
-                    CurrencyFormatter.formatCurrency(currentMonthTotal, currency)
-            }
-
+            // Side-by-side Income | Total (or Net) paper tiles
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.smd),
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {
-                val incomeAmountStyle = MudalText.amountRow.copy(color = mudal_mint)
-                val secondaryAmountStyle = MudalText.amountRow.copy(color = onHeaderPrimary)
+                val incomeAmountStyle = MudalText.amountRow.copy(color = incomeColor)
+                val secondaryAmountStyle = MudalText.amountRow.copy(color = cardOnPrimary)
 
-                Column(modifier = Modifier.weight(1f)) {
+                MudalCardV2(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = Dimensions.Padding.cardCompact
+                ) {
                     Text(
                         text = "Income",
                         style = MaterialTheme.typography.labelSmall,
-                        color = onHeaderMuted,
+                        color = cardOnMuted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    Spacer(modifier = Modifier.height(Spacing.xxs))
                     BasicText(
                         text = formatPassbookAmount(
                             CurrencyFormatter.formatCurrency(currentMonthIncome, currency),
@@ -609,21 +688,18 @@ fun PassbookHomeHeader(
                     )
                 }
 
-                Box(
-                    modifier = Modifier
-                        .width(Dimensions.Component.hairlineBorder)
-                        .height(28.dp)
-                        .background(onHeaderHairline)
-                )
-
-                Column(modifier = Modifier.weight(1f)) {
+                MudalCardV2(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = Dimensions.Padding.cardCompact
+                ) {
                     Text(
                         text = secondaryLabel,
                         style = MaterialTheme.typography.labelSmall,
-                        color = onHeaderMuted,
+                        color = cardOnMuted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    Spacer(modifier = Modifier.height(Spacing.xxs))
                     BasicText(
                         text = formatPassbookAmount(secondaryRaw, isBalanceHidden),
                         style = secondaryAmountStyle,
@@ -635,49 +711,6 @@ fun PassbookHomeHeader(
                         )
                     )
                 }
-
-                // Compact 48dp circular Sync action so Income/Total are never crushed
-                // and SpotlightTutorial's circular cutout + tooltip stay on-screen.
-                Surface(
-                    modifier = Modifier
-                        .spotlightTarget(onScanButtonPositioned)
-                        .size(Dimensions.Component.minTouchTarget)
-                        .clip(CircleShape)
-                        .combinedClickable(
-                            role = Role.Button,
-                            onClick = onScanSms,
-                            onLongClick = {
-                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                onLongPressScanSms()
-                            }
-                        ),
-                    shape = CircleShape,
-                    color = mudal_mint,
-                    contentColor = mudal_green_strong
-                ) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Sync,
-                            contentDescription = stringResource(R.string.home_fab_sync),
-                            modifier = Modifier
-                                .size(Dimensions.Icon.medium)
-                                .then(if (isScanning) Modifier.rotate(scanRotation) else Modifier)
-                        )
-                    }
-                }
-            }
-
-            if (showNewUserSyncHint) {
-                Spacer(modifier = Modifier.height(Spacing.xs))
-                Text(
-                    text = stringResource(R.string.home_fab_sync_hint),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = onHeaderMuted,
-                    modifier = Modifier.align(Alignment.End)
-                )
             }
         }
     }
@@ -688,6 +721,8 @@ private fun PassbookExpandedStat(
     label: String,
     value: String,
     accentColor: Color,
+    labelColor: Color,
+    valueColor: Color,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
         Row(
@@ -703,13 +738,13 @@ private fun PassbookExpandedStat(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = Color.White.copy(alpha = 0.78f)
+                color = labelColor
             )
         }
         Text(
             text = value,
             style = MudalText.amountRow,
-            color = Color.White
+            color = valueColor
         )
     }
 }
@@ -718,97 +753,102 @@ private fun PassbookExpandedStat(
 fun PassbookHomeHeaderSkeleton(modifier: Modifier = Modifier) {
     val isDark = LocalIsDarkTheme.current
     val headerColor = if (isDark) mudal_passbook_dark else mudal_green_strong
-    val shimmerFill = Color.White.copy(alpha = 0.14f)
+    val headerShimmer = Color.White.copy(alpha = 0.14f)
+    val cardShimmer = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
 
-    Surface(
+    Column(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(
-            bottomStart = Dimensions.CornerRadius.passbookBottom,
-            bottomEnd = Dimensions.CornerRadius.passbookBottom
-        ),
-        color = headerColor
+        verticalArrangement = Arrangement.spacedBy(Spacing.smd)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = Dimensions.Padding.content, vertical = Spacing.md),
-            verticalArrangement = Arrangement.spacedBy(Spacing.md)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(
+                bottomStart = Dimensions.CornerRadius.passbookBottom,
+                bottomEnd = Dimensions.CornerRadius.passbookBottom
+            ),
+            color = headerColor
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.smd)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(Dimensions.Icon.avatar)
-                        .clip(CircleShape)
-                        .background(shimmerFill)
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    Box(
-                        modifier = Modifier
-                            .width(96.dp)
-                            .height(12.dp)
-                            .clip(CircleShape)
-                            .background(shimmerFill)
-                    )
-                    Box(
-                        modifier = Modifier
-                            .width(136.dp)
-                            .height(16.dp)
-                            .clip(CircleShape)
-                            .background(shimmerFill)
-                    )
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Box(
-                    modifier = Modifier
-                        .width(110.dp)
-                        .height(14.dp)
-                        .clip(CircleShape)
-                        .background(shimmerFill)
-                )
-                Box(
-                    modifier = Modifier
-                        .width(210.dp)
-                        .height(36.dp)
-                        .clip(MaterialTheme.shapes.small)
-                        .background(shimmerFill)
-                )
-            }
-
-            HorizontalDivider(color = Color.White.copy(alpha = 0.16f))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = Dimensions.Padding.content, vertical = Spacing.smd),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     modifier = Modifier
-                        .width(96.dp)
-                        .height(32.dp)
-                        .clip(MaterialTheme.shapes.small)
-                        .background(shimmerFill)
+                        .width(148.dp)
+                        .height(18.dp)
+                        .clip(CircleShape)
+                        .background(headerShimmer)
                 )
-                Box(
-                    modifier = Modifier
-                        .width(96.dp)
-                        .height(32.dp)
-                        .clip(MaterialTheme.shapes.small)
-                        .background(shimmerFill)
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    repeat(3) {
+                        Box(
+                            modifier = Modifier
+                                .size(Dimensions.Component.iconButton)
+                                .clip(CircleShape)
+                                .background(headerShimmer)
+                        )
+                    }
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Dimensions.Padding.content),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+        ) {
+            MudalCardV2(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = Dimensions.Padding.card
+            ) {
                 Box(
                     modifier = Modifier
                         .width(104.dp)
-                        .height(40.dp)
+                        .height(12.dp)
                         .clip(CircleShape)
-                        .background(shimmerFill)
+                        .background(cardShimmer)
                 )
+                Spacer(modifier = Modifier.height(Spacing.sm))
+                Box(
+                    modifier = Modifier
+                        .width(180.dp)
+                        .height(30.dp)
+                        .clip(MaterialTheme.shapes.small)
+                        .background(cardShimmer)
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+            ) {
+                repeat(2) {
+                    MudalCardV2(
+                        modifier = Modifier.weight(1f),
+                        contentPadding = Dimensions.Padding.cardCompact
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(56.dp)
+                                .height(10.dp)
+                                .clip(CircleShape)
+                                .background(cardShimmer)
+                        )
+                        Spacer(modifier = Modifier.height(Spacing.xs))
+                        Box(
+                            modifier = Modifier
+                                .width(92.dp)
+                                .height(18.dp)
+                                .clip(MaterialTheme.shapes.small)
+                                .background(cardShimmer)
+                        )
+                    }
+                }
             }
         }
     }

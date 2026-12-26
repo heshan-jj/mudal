@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.mudal.tracker.domain.model.rule.*
 import com.mudal.tracker.ui.components.CustomTitleTopAppBar
 import com.mudal.tracker.ui.components.FinancialAccountIdentity
+import com.mudal.tracker.ui.components.cards.MudalCardV2
 import com.mudal.tracker.ui.theme.Dimensions
 import com.mudal.tracker.ui.viewmodel.RulesViewModel
 import dev.chrisbanes.haze.HazeState
@@ -378,29 +379,30 @@ fun CreateRuleScreen(
             }
 
             // Rule name and description
-            TextField(
+            OutlinedTextField(
                 value = ruleName,
                 onValueChange = { ruleName = it },
                 label = { Text(stringResource(R.string.rules_name_label)) },
                 placeholder = { Text(stringResource(R.string.rules_name_placeholder)) },
+                shape = MaterialTheme.shapes.large,
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
 
-            TextField(
+            OutlinedTextField(
                 value = description,
                 onValueChange = { description = it },
                 label = { Text(stringResource(R.string.rules_description_label)) },
                 placeholder = { Text(stringResource(R.string.rules_description_placeholder)) },
+                shape = MaterialTheme.shapes.large,
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 2,
                 maxLines = 3
             )
 
             // Conditions section (supports multiple)
-            Card {
+            MudalCardV2(modifier = Modifier.fillMaxWidth()) {
                 Column(
-                    modifier = Modifier.padding(Dimensions.Padding.content),
                     verticalArrangement = Arrangement.spacedBy(Spacing.md)
                 ) {
                     Row(
@@ -506,9 +508,8 @@ fun CreateRuleScreen(
             }
 
             // Action section (supports multiple)
-            Card {
+            MudalCardV2(modifier = Modifier.fillMaxWidth()) {
                 Column(
-                    modifier = Modifier.padding(Dimensions.Padding.content),
                     verticalArrangement = Arrangement.spacedBy(Spacing.md)
                 ) {
                     Row(
@@ -794,12 +795,13 @@ private fun ConditionFieldSelector(
             TransactionField.TRANSACTION_DATE to R.string.rules_field_date,
             TransactionField.ACCOUNT to R.string.rules_field_account
         )
-        TextField(
+        OutlinedTextField(
             value = stringResource(fieldOptions.firstOrNull { it.first == condition.field }?.second ?: R.string.rules_field_amount),
             onValueChange = { },
             readOnly = true,
             label = { Text(stringResource(R.string.rules_field_label)) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = fieldDropdownExpanded) },
+            shape = MaterialTheme.shapes.large,
             modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
         )
         ExposedDropdownMenu(

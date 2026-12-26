@@ -13,6 +13,7 @@ import com.mudal.tracker.ui.effects.rememberOverscrollFlingBehavior
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -26,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.mudal.tracker.data.database.entity.ExchangeRateEntity
 import com.mudal.tracker.ui.components.CustomTitleTopAppBar
+import com.mudal.tracker.ui.components.MudalEmptyState
 import com.mudal.tracker.ui.theme.*
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -92,19 +94,11 @@ fun ExchangeRatesScreen(
                         .padding(paddingValues),
                     contentAlignment = Alignment.Center
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = stringResource(R.string.exchange_rates_empty_title),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(Spacing.sm))
-                        Text(
-                            text = stringResource(R.string.exchange_rates_empty_description),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    MudalEmptyState(
+                        icon = Icons.Default.CurrencyExchange,
+                        headline = stringResource(R.string.exchange_rates_empty_title),
+                        description = stringResource(R.string.exchange_rates_empty_description)
+                    )
                 }
             }
 

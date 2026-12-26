@@ -108,9 +108,9 @@ fun CategoriesScreen(
                 start = Dimensions.Padding.content,
                 end = Dimensions.Padding.content,
                 top = Dimensions.Padding.content + paddingValues.calculateTopPadding(),
-                bottom = 100.dp // Space for FAB
+                bottom = paddingValues.calculateBottomPadding() + Dimensions.Component.fabScrollClearance
             ),
-            verticalArrangement = Arrangement.spacedBy(Spacing.md),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
             flingBehavior = rememberOverscrollFlingBehavior { lazyListState }
         ) {
             // Expense Categories Section
@@ -257,7 +257,7 @@ private fun CategoryItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(Dimensions.Padding.content)
+                .padding(horizontal = Dimensions.Padding.content, vertical = Spacing.sm)
                 // Dim a hidden category so it reads as "tucked away" in the manager.
                 .alpha(if (category.isHidden) 0.5f else 1f),
             verticalAlignment = Alignment.CenterVertically

@@ -116,7 +116,12 @@ fun GoalEditScreen(
                 .background(MaterialTheme.colorScheme.background)
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(Dimensions.Padding.content),
+                .padding(
+                    start = Dimensions.Padding.content,
+                    end = Dimensions.Padding.content,
+                    top = Dimensions.Padding.content,
+                    bottom = Dimensions.Padding.content + Spacing.md
+                ),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             OutlinedTextField(
@@ -125,6 +130,7 @@ fun GoalEditScreen(
                 label = { Text(stringResource(R.string.goal_edit_name)) },
                 placeholder = { Text(stringResource(R.string.goal_edit_name_hint)) },
                 singleLine = true,
+                shape = MaterialTheme.shapes.large,
                 isError = GoalFieldError.NAME_BLANK in errors,
                 supportingText = errorText(GoalFieldError.NAME_BLANK in errors, R.string.goal_edit_error_name),
                 modifier = Modifier.fillMaxWidth(),
@@ -142,6 +148,7 @@ fun GoalEditScreen(
                     onValueChange = { v -> if (v.matches(amountInput)) viewModel.update { it.copy(target = v) } },
                     label = { Text(stringResource(R.string.goal_edit_target)) },
                     singleLine = true,
+                    shape = MaterialTheme.shapes.large,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     isError = GoalFieldError.TARGET_INVALID in errors,
                     supportingText = errorText(GoalFieldError.TARGET_INVALID in errors, R.string.goal_edit_error_target),
@@ -161,6 +168,7 @@ fun GoalEditScreen(
                 onValueChange = {},
                 readOnly = true,
                 label = { Text(stringResource(R.string.goal_edit_due)) },
+                shape = MaterialTheme.shapes.large,
                 trailingIcon = {
                     IconButton(onClick = { showDatePicker = true }) {
                         Icon(Icons.Default.CalendarMonth, contentDescription = stringResource(R.string.goal_edit_due))
@@ -202,6 +210,7 @@ fun GoalEditScreen(
                     label = { Text(stringResource(R.string.goal_edit_already_saved)) },
                     prefix = { Text(CurrencyFormatter.getCurrencySymbol(form.currency)) },
                     singleLine = true,
+                    shape = MaterialTheme.shapes.large,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     isError = GoalFieldError.ALREADY_SAVED_INVALID in errors,
                     supportingText = {
@@ -300,6 +309,7 @@ internal fun CurrencyField(
             label = { Text(stringResource(R.string.goal_edit_currency)) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             singleLine = true,
+            shape = MaterialTheme.shapes.large,
             modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled),
         )
         ExposedDropdownMenu(expanded = expanded && enabled, onDismissRequest = { expanded = false }) {
@@ -345,6 +355,7 @@ private fun LinkedAccountField(
             label = { Text(stringResource(R.string.goal_edit_linked_account)) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             singleLine = true,
+            shape = MaterialTheme.shapes.large,
             modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {

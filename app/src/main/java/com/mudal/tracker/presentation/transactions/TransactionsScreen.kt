@@ -617,6 +617,8 @@ fun TransactionsScreen(
                 EmptyTransactionsState(
                     searchQuery = searchQuery,
                     selectedPeriod = selectedPeriod,
+                    hasAnyActiveFilter = hasAnyActiveFilter,
+                    onResetFilters = viewModel::resetFilters,
                     onAddClick = onAddTransactionClick
                 )
             }
@@ -1579,6 +1581,8 @@ private fun TransactionSearchBar(
 private fun EmptyTransactionsState(
     searchQuery: String,
     selectedPeriod: TimePeriod,
+    hasAnyActiveFilter: Boolean = false,
+    onResetFilters: () -> Unit = {},
     onAddClick: () -> Unit = {}
 ) {
     val headline = when {
@@ -1591,8 +1595,10 @@ private fun EmptyTransactionsState(
         selectedPeriod != TimePeriod.ALL -> stringResource(R.string.txn_list_empty_period_hint)
         else -> stringResource(R.string.txn_list_empty_hint)
     }
-    val actionLabel = if (searchQuery.isEmpty() && selectedPeriod == TimePeriod.ALL) stringResource(R.string.txn_list_add_transaction) else null
-    val onAction = if (actionLabel != null) onAddClick else null
+    val (actionLabel, onAction) = when {
+        hasAnyActiveFilter -> "Clear Filters" to onResetFilters
+        else -> stringResource(R.string.txn_list_add_transaction) to onAddClick
+    }
 
     Box(
         modifier = Modifier

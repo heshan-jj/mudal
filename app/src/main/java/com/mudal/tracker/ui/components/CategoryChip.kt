@@ -1,6 +1,7 @@
 package com.mudal.tracker.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -12,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mudal.tracker.data.database.entity.CategoryEntity
+import com.mudal.tracker.ui.theme.Dimensions
 import com.mudal.tracker.ui.theme.Spacing
 
 /**
@@ -69,6 +71,11 @@ fun CategoryDot(
             .size(size.dp)
             .background(
                 color = parseColor(color, fallback),
+                shape = CircleShape
+            )
+            .border(
+                width = Dimensions.Component.hairline,
+                color = MaterialTheme.colorScheme.outlineVariant,
                 shape = CircleShape
             )
     )

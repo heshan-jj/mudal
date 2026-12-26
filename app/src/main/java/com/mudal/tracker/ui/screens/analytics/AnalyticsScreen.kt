@@ -24,6 +24,7 @@ import com.mudal.tracker.ui.effects.overScrollVertical
 import com.mudal.tracker.ui.effects.rememberOverscrollFlingBehavior
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.ShowChart
@@ -83,6 +84,7 @@ data class TransactionsDrillDown(
 @Composable
 fun AnalyticsScreen(
     viewModel: AnalyticsViewModel = hiltViewModel(),
+    showBackButton: Boolean = false,
     onNavigateToChat: () -> Unit = {},
     onNavigateToTransactions: (TransactionsDrillDown) -> Unit = {},
     onNavigateToHome: () -> Unit = {}
@@ -173,6 +175,17 @@ fun AnalyticsScreen(
                 scrollBehaviorSmall = scrollBehaviorSmall,
                 scrollBehaviorLarge = scrollBehaviorLarge,
                 title = stringResource(R.string.analytics_title),
+                hasBackButton = showBackButton,
+                navigationContent = {
+                    if (showBackButton) {
+                        IconButton(onClick = onNavigateToHome) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.txn_list_back)
+                            )
+                        }
+                    }
+                },
                 hazeState = hazeState
             )
         }
@@ -308,12 +321,9 @@ fun AnalyticsScreen(
                     SectionHeaderV2(
                         title = stringResource(R.string.analytics_trends),
                         action = {
-                            Button(
+                            FilledTonalButton(
                                 onClick = { showChartTypeSelector = !showChartTypeSelector },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                ),
+                                modifier = Modifier.heightIn(min = Dimensions.Component.chipHeight),
                                 contentPadding = PaddingValues(horizontal = Spacing.smd, vertical = Spacing.xs)
                             ) {
                                 Icon(
@@ -340,14 +350,12 @@ fun AnalyticsScreen(
 
                     // Expandable chart type selector card
                     AnimatedVisibility(visible = showChartTypeSelector) {
-                        Card(
+                        MudalCardV2(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = Spacing.sm),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                            ),
-                            shape = MaterialTheme.shapes.medium
+                            shape = MaterialTheme.shapes.large,
+                            contentPadding = Spacing.none
                         ) {
                             ChartType.entries.forEach { type ->
                                 Row(

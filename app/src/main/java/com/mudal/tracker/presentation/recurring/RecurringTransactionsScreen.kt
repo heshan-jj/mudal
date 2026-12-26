@@ -24,6 +24,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -33,13 +35,15 @@ import com.mudal.tracker.data.database.entity.AccountBalanceEntity
 import com.mudal.tracker.data.database.entity.RecurringFrequency
 import com.mudal.tracker.data.database.entity.RecurringTransactionEntity
 import com.mudal.tracker.data.database.entity.TransactionType
+import com.mudal.tracker.ui.components.CustomTitleTopAppBar
 import com.mudal.tracker.ui.components.MudalEmptyState
-import com.mudal.tracker.ui.components.MudalScaffold
 import com.mudal.tracker.ui.components.cards.MudalCardV2
 import com.mudal.tracker.ui.components.cards.SectionHeaderV2
 import com.mudal.tracker.ui.theme.Dimensions
 import com.mudal.tracker.ui.theme.Spacing
 import com.mudal.tracker.utils.CurrencyFormatter
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -63,39 +67,65 @@ fun RecurringTransactionsScreen(
     val active = templates.filter { it.isActive }
     val paused = templates.filterNot { it.isActive }
 
-    MudalScaffold(
-        title = stringResource(R.string.recurring_title),
-        navigationIcon = {
-            IconButton(onClick = onNavigateBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.recurring_back))
-            }
+    val scrollBehaviorSmall = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehaviorLarge = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val hazeState = remember { HazeState() }
+
+    Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehaviorLarge.nestedScrollConnection),
+        containerColor = Color.Transparent,
+        topBar = {
+            CustomTitleTopAppBar(
+                scrollBehaviorSmall = scrollBehaviorSmall,
+                scrollBehaviorLarge = scrollBehaviorLarge,
+                title = stringResource(R.string.recurring_title),
+                hasBackButton = true,
+                navigationContent = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.recurring_back))
+                    }
+                },
+                hazeState = hazeState
+            )
         },
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = {
-                    editing = RecurringFormState(currency = baseCurrency)
-                },
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-            ) {
-                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.recurring_add))
+            if (templates.isNotEmpty()) {
+                FloatingActionButton(
+                    onClick = {
+                        editing = RecurringFormState(currency = baseCurrency)
+                    },
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.recurring_add))
+                }
             }
         }
     ) { padding ->
         if (templates.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .hazeSource(hazeState)
+                    .background(MaterialTheme.colorScheme.background)
+                    .padding(padding),
+                contentAlignment = Alignment.Center
+            ) {
                 MudalEmptyState(
                     icon = Icons.Default.EventRepeat,
                     headline = stringResource(R.string.recurring_empty_title),
-                    description = stringResource(R.string.recurring_empty_hint)
+                    description = stringResource(R.string.recurring_empty_hint),
+                    actionLabel = stringResource(R.string.recurring_add),
+                    onAction = { editing = RecurringFormState(currency = baseCurrency) }
                 )
             }
-            return@MudalScaffold
+            return@Scaffold
         }
 
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
+                .hazeSource(hazeState)
                 .background(MaterialTheme.colorScheme.background),
             contentPadding = PaddingValues(
                 start = Dimensions.Padding.content,

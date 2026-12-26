@@ -93,7 +93,7 @@ fun AccountDetailScreen(
                 start = Dimensions.Padding.content,
                 end = Dimensions.Padding.content,
                 top = Dimensions.Padding.content + paddingValues.calculateTopPadding(),
-                bottom = 0.dp
+                bottom = paddingValues.calculateBottomPadding() + Spacing.Layout.scrollBottomPadding
             ),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
             flingBehavior = rememberOverscrollFlingBehavior { lazyListState }
@@ -202,9 +202,7 @@ private fun ExpandableBalanceChart(
             .clickable { isExpanded = !isExpanded }
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(Dimensions.Padding.content)
+            modifier = Modifier.fillMaxWidth()
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -232,7 +230,7 @@ private fun ExpandableBalanceChart(
                         text = selectedTimeframe,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 28.dp)
+                        modifier = Modifier.padding(start = Dimensions.Icon.medium + Spacing.sm)
                     )
                 }
                 
@@ -282,9 +280,7 @@ private fun CurrentBalanceCard(
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(Dimensions.Padding.content),
+            modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (isCreditCard) {
@@ -297,8 +293,7 @@ private fun CurrentBalanceCard(
                 Spacer(modifier = Modifier.height(Spacing.xs))
                 Text(
                     text = CurrencyFormatter.formatCurrency(creditLimit, primaryCurrency),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
+                    style = MudalText.amountLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 // Show outstanding balance if any
@@ -356,8 +351,7 @@ private fun CurrentBalanceCard(
                 Spacer(modifier = Modifier.height(Spacing.xs))
                 Text(
                     text = CurrencyFormatter.formatCurrency(balance, primaryCurrency),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
+                    style = MudalText.amountLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }

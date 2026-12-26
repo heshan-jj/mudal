@@ -168,16 +168,22 @@ fun SubscriptionsScreen(
             }
         },
         floatingActionButton = {
-            SmallFloatingActionButton(
-                onClick = onAddSubscriptionClick,
-                modifier = if (fabBottomPadding > 0.dp) Modifier.padding(bottom = fabBottomPadding) else Modifier,
-                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = stringResource(R.string.subscriptions_add)
-                )
+            val isEmpty = uiState.activeSubscriptions.isEmpty() &&
+                uiState.endedSubscriptions.isEmpty() &&
+                uiState.detected.isEmpty() &&
+                !uiState.isLoading
+            if (!isEmpty) {
+                SmallFloatingActionButton(
+                    onClick = onAddSubscriptionClick,
+                    modifier = if (fabBottomPadding > 0.dp) Modifier.padding(bottom = fabBottomPadding) else Modifier,
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = stringResource(R.string.subscriptions_add)
+                    )
+                }
             }
         }
     ) { paddingValues ->
@@ -516,7 +522,12 @@ private fun TotalSubscriptionsSummary(
     paidThisCycleCount: Int = 0,
     currency: String? = null
 ) {
-    val amountColor = if (!isSystemInDarkTheme()) expense_light else expense_dark
+    val isZeroTotal = activeCount == 0 || totalAmount.compareTo(BigDecimal.ZERO) == 0
+    val amountColor = when {
+        isZeroTotal -> MaterialTheme.colorScheme.onSurface
+        !isSystemInDarkTheme() -> expense_light
+        else -> expense_dark
+    }
 
 
     // Subtitle shape:
@@ -544,8 +555,13 @@ private fun TotalSubscriptionsSummary(
         },
         subtitle = subtitle,
         amountColor = amountColor,
+        labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer
+            containerColor = if (LocalIsDarkTheme.current) {
+                MaterialTheme.colorScheme.surfaceContainerLow
+            } else {
+                MaterialTheme.colorScheme.surface
+            }
         )
     )
 }
@@ -894,7 +910,7 @@ private fun SwipeableSubscriptionItem(
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 color = MaterialTheme.colorScheme.surface,
-                                shape = RoundedCornerShape(8.dp)
+                                shape = MaterialTheme.shapes.small
                             ) {
                                 Text(
                                     text = subscription.smsBody,

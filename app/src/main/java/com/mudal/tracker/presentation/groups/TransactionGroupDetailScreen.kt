@@ -29,10 +29,14 @@ import com.mudal.tracker.data.database.entity.TransactionEntity
 import com.mudal.tracker.data.database.entity.TransactionType
 import com.mudal.tracker.presentation.transactions.ExportTransactionsDialog
 import com.mudal.tracker.ui.components.CustomTitleTopAppBar
+import com.mudal.tracker.ui.components.MudalEmptyState
 import com.mudal.tracker.ui.components.cards.MudalCardV2
+import com.mudal.tracker.ui.components.cards.SectionHeaderV2
 import com.mudal.tracker.ui.effects.overScrollVertical
 import com.mudal.tracker.ui.effects.rememberOverscrollFlingBehavior
 import com.mudal.tracker.ui.theme.*
+import com.mudal.tracker.ui.theme.expense
+import com.mudal.tracker.ui.theme.income
 import com.mudal.tracker.ui.theme.investment
 import com.mudal.tracker.utils.CurrencyFormatter
 import dev.chrisbanes.haze.HazeState
@@ -112,8 +116,10 @@ fun TransactionGroupDetailScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { viewModel.showAddSheet() }) {
-                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.group_detail_add_transaction))
+            if (!uiState.isLoading && group != null && uiState.linkedTransactions.isNotEmpty()) {
+                FloatingActionButton(onClick = { viewModel.showAddSheet() }) {
+                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.group_detail_add_transaction))
+                }
             }
         }
     ) { paddingValues ->
@@ -127,9 +133,8 @@ fun TransactionGroupDetailScreen(
             return@Scaffold
         }
 
-        val isDark = isSystemInDarkTheme()
-        val accentColor = if (isDark) income_dark else income_light
-        val expenseColor = if (isDark) expense_dark else expense_light
+        val accentColor = MaterialTheme.colorScheme.income
+        val expenseColor = MaterialTheme.colorScheme.expense
         val lazyListState = rememberLazyListState()
 
         LazyColumn(
@@ -143,7 +148,7 @@ fun TransactionGroupDetailScreen(
                 start = Dimensions.Padding.content,
                 end = Dimensions.Padding.content,
                 top = Dimensions.Padding.content + paddingValues.calculateTopPadding(),
-                bottom = paddingValues.calculateBottomPadding() + 80.dp
+                bottom = paddingValues.calculateBottomPadding() + Dimensions.Component.fabScrollClearance
             ),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
             flingBehavior = rememberOverscrollFlingBehavior { lazyListState }
@@ -242,10 +247,9 @@ fun TransactionGroupDetailScreen(
 
             if (uiState.linkedTransactions.isNotEmpty()) {
                 item {
-                    Text(
-                        stringResource(R.string.group_detail_transactions),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    SectionHeaderV2(
+                        title = stringResource(R.string.group_detail_transactions),
+                        topSpacing = Spacing.none
                     )
                 }
                 items(uiState.linkedTransactions, key = { it.id }) { txn ->
@@ -257,34 +261,13 @@ fun TransactionGroupDetailScreen(
                 }
             } else {
                 item {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = Spacing.xl),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(Spacing.xs)
-                        ) {
-                            Icon(
-                                Icons.Default.AddCircleOutline,
-                                contentDescription = null,
-                                modifier = Modifier.size(48.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                stringResource(R.string.group_detail_empty_title),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                stringResource(R.string.group_detail_empty_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
+                    MudalEmptyState(
+                        icon = Icons.Default.AddCircleOutline,
+                        headline = stringResource(R.string.group_detail_empty_title),
+                        description = stringResource(R.string.group_detail_empty_hint),
+                        actionLabel = stringResource(R.string.group_detail_add_transaction),
+                        onAction = { viewModel.showAddSheet() }
+                    )
                 }
             }
         }

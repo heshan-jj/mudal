@@ -10,13 +10,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
@@ -42,7 +43,9 @@ import com.mudal.tracker.data.repository.PastWindowSpending
 import com.mudal.tracker.ui.components.MudalScaffold
 import com.mudal.tracker.ui.components.cards.CadencePill
 import com.mudal.tracker.ui.components.cards.MudalCardV2
+import com.mudal.tracker.ui.components.cards.SectionHeaderV2
 import com.mudal.tracker.ui.theme.Dimensions
+import com.mudal.tracker.ui.theme.MudalText
 import com.mudal.tracker.ui.theme.Spacing
 import com.mudal.tracker.utils.CurrencyFormatter
 import java.time.LocalDate
@@ -79,14 +82,14 @@ fun BudgetHistoryScreen(
         }
     ) { padding ->
         if (state.isLoading) {
-            Box(modifier = Modifier.padding(padding).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.budget_history_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             return@MudalScaffold
         }
         val budget = state.budget
         if (budget == null) {
-            Box(modifier = Modifier.padding(padding).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.budget_history_not_found), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             return@MudalScaffold
@@ -125,9 +128,7 @@ fun BudgetHistoryScreen(
                                 CurrencyFormatter.formatCurrency(state.totalSpent, state.currency),
                                 CurrencyFormatter.formatCurrency(state.budgetAmount, state.currency)
                             ),
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontWeight = FontWeight.Bold
-                            )
+                            style = MudalText.amountLarge
                         )
                         val longFormatter = DateTimeFormatter.ofPattern("d MMM yyyy")
                         Text(
@@ -152,15 +153,13 @@ fun BudgetHistoryScreen(
 
             // Per-window list
             item {
-                Text(
-                    text = when (budget.periodType) {
+                SectionHeaderV2(
+                    title = when (budget.periodType) {
                         BudgetPeriodType.WEEKLY -> stringResource(R.string.budget_history_per_week)
                         BudgetPeriodType.MONTHLY -> stringResource(R.string.budget_history_cycle)
                         BudgetPeriodType.CUSTOM -> stringResource(R.string.budget_history_range)
                     },
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(start = Spacing.xs, top = Spacing.sm)
+                    topSpacing = Spacing.none
                 )
             }
             items(state.windowHistory) { window ->
@@ -229,17 +228,15 @@ private fun HistoryRow(
                         modifier = Modifier
                             .background(
                                 color = MaterialTheme.colorScheme.primary,
-                                shape = RoundedCornerShape(50)
+                                shape = CircleShape
                             )
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                            .padding(horizontal = Spacing.sm, vertical = Spacing.xxs)
                     )
                 }
             }
             Text(
                 text = CurrencyFormatter.formatCurrency(window.spent, currency),
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.Bold
-                )
+                style = MudalText.amountRow
             )
             if (window.isLive && isCurrentPeriod) {
                 LiveBadge()
@@ -258,8 +255,8 @@ private fun LiveBadge() {
     ) {
         Box(
             modifier = Modifier
-                .size(8.dp)
-                .clip(RoundedCornerShape(50))
+                .size(Spacing.sm)
+                .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.tertiary)
         )
         Text(
@@ -279,8 +276,8 @@ private fun FrozenBadge(capDate: LocalDate) {
     ) {
         Box(
             modifier = Modifier
-                .size(8.dp)
-                .clip(RoundedCornerShape(50))
+                .size(Spacing.sm)
+                .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.onSurfaceVariant)
         )
         Text(

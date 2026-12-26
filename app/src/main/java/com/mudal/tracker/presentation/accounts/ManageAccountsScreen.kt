@@ -36,6 +36,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.mudal.tracker.utils.CurrencyFormatter
 import com.mudal.tracker.ui.components.CustomTitleTopAppBar
 import com.mudal.tracker.ui.components.MudalEmptyState
+import com.mudal.tracker.ui.components.cards.MudalCardV2
 import com.mudal.tracker.ui.components.cards.SectionHeaderV2
 import com.mudal.tracker.ui.theme.*
 import androidx.compose.foundation.text.KeyboardOptions
@@ -222,7 +223,7 @@ fun ManageAccountsScreen(
                     start = Dimensions.Padding.content,
                     end = Dimensions.Padding.content,
                     top = Dimensions.Padding.content + paddingValues.calculateTopPadding(),
-                    bottom = 0.dp
+                    bottom = paddingValues.calculateBottomPadding() + Dimensions.Component.fabScrollClearance
                 ),
                 verticalArrangement = Arrangement.spacedBy(Spacing.md),
                 flingBehavior = rememberOverscrollFlingBehavior { lazyListState }
@@ -1065,7 +1066,7 @@ private fun AccountItem(
     val isLowBalance = !account.isLiability &&
         account.lowBalanceThreshold != null &&
         account.balance <= account.lowBalanceThreshold
-    Card(
+    MudalCardV2(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = when {
@@ -1076,18 +1077,16 @@ private fun AccountItem(
                 else -> MaterialTheme.colorScheme.surfaceContainerLow
             }
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        contentPadding = Dimensions.Padding.content
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(Dimensions.Padding.content),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm)
         ) {
             // Account Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(

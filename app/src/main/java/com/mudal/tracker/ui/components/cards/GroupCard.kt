@@ -38,6 +38,7 @@ fun GroupCard(
     transactions: List<TransactionEntity>,
     convertedAmounts: Map<Long, BigDecimal> = emptyMap(),
     displayCurrency: String? = null,
+    listItemPosition: ListItemPosition = ListItemPosition.Single,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -85,6 +86,7 @@ fun GroupCard(
         subtitle = subtitle,
         amount = formattedAmount,
         amountColor = amountColor,
+        shape = listItemPosition.toShape(),
         onClick = {
             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             onClick()

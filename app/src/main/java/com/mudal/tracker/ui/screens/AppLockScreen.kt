@@ -19,6 +19,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mudal.tracker.R
 import com.mudal.tracker.domain.security.BiometricCapability
 import com.mudal.tracker.ui.components.MudalScaffold
+import com.mudal.tracker.ui.components.cards.MudalCardV2
+import com.mudal.tracker.ui.theme.Dimensions
 import com.mudal.tracker.ui.theme.Spacing
 import com.mudal.tracker.ui.viewmodel.AppLockViewModel
 import dagger.hilt.android.EntryPointAccessors
@@ -74,7 +76,7 @@ fun AppLockScreen(
                 Icon(
                     imageVector = Icons.Filled.Lock,
                     contentDescription = stringResource(R.string.applock_icon_cd),
-                    modifier = Modifier.size(120.dp),
+                    modifier = Modifier.size(Dimensions.Icon.extraLarge),
                     tint = MaterialTheme.colorScheme.primary
                 )
 
@@ -101,7 +103,7 @@ fun AppLockScreen(
 
                 // Show error if authentication failed
                 if (uiState.authenticationError != null) {
-                    Card(
+                    MudalCardV2(
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.errorContainer
                         ),
@@ -111,8 +113,8 @@ fun AppLockScreen(
                             text = uiState.authenticationError!!.asString(),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.padding(Spacing.md),
-                            textAlign = TextAlign.Center
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                     Spacer(modifier = Modifier.height(Spacing.md))
@@ -129,22 +131,22 @@ fun AppLockScreen(
                                     triggerAuthentication(context, viewModel)
                                 }
                             },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = Dimensions.Component.minTouchTarget)
                         ) {
                             Text(stringResource(R.string.applock_unlock))
                         }
                     }
                     else -> {
                         // Show error for unavailable biometric
-                        Card(
+                        MudalCardV2(
                             colors = CardDefaults.cardColors(
                                 containerColor = MaterialTheme.colorScheme.errorContainer
                             ),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(
-                                modifier = Modifier.padding(Spacing.md)
-                            ) {
+                            Column {
                                 Text(
                                     text = stringResource(R.string.applock_biometric_unavailable),
                                     style = MaterialTheme.typography.titleSmall,

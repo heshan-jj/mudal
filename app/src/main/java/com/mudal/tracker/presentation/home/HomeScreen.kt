@@ -290,20 +290,6 @@ fun HomeScreen(
                 hostState = snackbarHostState,
                 modifier = Modifier.padding(bottom = Dimensions.Component.bottomBarHeight)
             )
-        },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = onNavigateToAddScreen,
-                modifier = Modifier.padding(bottom = Dimensions.Component.bottomBarHeight + Spacing.sm),
-                shape = CircleShape,
-                containerColor = if (LocalIsDarkTheme.current) MaterialTheme.colorScheme.primary else mudal_green,
-                contentColor = if (LocalIsDarkTheme.current) MaterialTheme.colorScheme.onPrimary else Color.White,
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = stringResource(R.string.home_fab_add)
-                )
-            }
         }
     ) { _ ->
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -329,9 +315,9 @@ fun HomeScreen(
             flingBehavior = rememberOverscrollFlingBehavior { lazyListState },
             contentPadding = PaddingValues(
                 top = Spacing.none,
-                bottom = Dimensions.Component.bottomBarHeight + Spacing.Layout.scrollBottomPadding
+                bottom = Dimensions.Component.bottomBarHeight + Dimensions.Component.fabScrollClearance
             ),
-            verticalArrangement = Arrangement.spacedBy(Spacing.md)
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm)
         ) {
             // 1. Full-bleed Passbook Header (0ms delay)
             item {
@@ -383,7 +369,8 @@ fun HomeScreen(
                         showNewUserSyncHint = uiState.recentItems.isEmpty() && !uiState.isLoading,
                         onScanSms = { viewModel.scanSmsMessages() },
                         onLongPressScanSms = { showFullResyncDialog = true },
-                        onScanButtonPositioned = onFabPositioned
+                        onScanButtonPositioned = onFabPositioned,
+                        onAddClick = onNavigateToAddScreen
                     )
                 }
             }
@@ -441,8 +428,8 @@ fun HomeScreen(
                 val delayMs = 50L * (index + 1)
                 when (section) {
                     HomeSection.BUDGETS -> {
-                        // 2. Budget Carousel
-                        uiState.budgetSummary?.let { summary ->
+                        // 2. Budget Carousel — only when at least one budget group exists (matches Goals).
+                        uiState.budgetSummary?.takeIf { it.groups.isNotEmpty() }?.let { summary ->
                             item(key = section.name) {
                                 val visible = remember { mutableStateOf(hasAnimated) }
                                 LaunchedEffect(Unit) {
@@ -731,18 +718,20 @@ fun HomeScreen(
                                 ) {
                                     Column(
                                         modifier = Modifier.padding(horizontal = Dimensions.Padding.content),
-                                        verticalArrangement = Arrangement.spacedBy(Spacing.Layout.listGap)
+                                        verticalArrangement = Arrangement.spacedBy(Spacing.Layout.groupedListGap)
                                     ) {
                                         val profileAccountKeys = remember(uiState.accountBalances) {
                                             buildProfileAccountKeys(uiState.accountBalances)
                                         }
-                                        uiState.recentItems.forEach { item ->
+                                        uiState.recentItems.forEachIndexed { index, item ->
+                                            val position = ListItemPosition.from(index, uiState.recentItems.size)
                                             when (item) {
                                                 is HomeRecentItem.SingleTransaction -> TransactionItem(
                                                     transaction = item.transaction,
                                                     convertedAmount = item.convertedAmount,
                                                     displayCurrency = if (uiState.isUnifiedMode) uiState.selectedCurrency else null,
                                                     showTypeLabel = false,
+                                                    listItemPosition = position,
                                                     profileAccountKeys = profileAccountKeys,
                                                     onClick = { onTransactionClick(item.transaction.id) }
                                                 )
@@ -751,6 +740,7 @@ fun HomeScreen(
                                                     transactions = item.transactions,
                                                     convertedAmounts = item.convertedAmounts,
                                                     displayCurrency = if (uiState.isUnifiedMode) uiState.selectedCurrency else null,
+                                                    listItemPosition = position,
                                                     onClick = { onGroupClick(item.group.id) }
                                                 )
                                             }

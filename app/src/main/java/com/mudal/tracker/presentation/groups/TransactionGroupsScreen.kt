@@ -71,10 +71,12 @@ fun TransactionGroupsScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = { viewModel.showCreateDialog() }
-            ) {
-                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.groups_create))
+            if (!uiState.isLoading && uiState.groups.isNotEmpty()) {
+                FloatingActionButton(
+                    onClick = { viewModel.showCreateDialog() }
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.groups_create))
+                }
             }
         }
     ) { paddingValues ->
@@ -98,7 +100,9 @@ fun TransactionGroupsScreen(
                 MudalEmptyState(
                     icon = Icons.Default.Folder,
                     headline = stringResource(R.string.groups_empty_title),
-                    description = stringResource(R.string.groups_empty_hint)
+                    description = stringResource(R.string.groups_empty_hint),
+                    actionLabel = stringResource(R.string.groups_create),
+                    onAction = { viewModel.showCreateDialog() }
                 )
             }
             return@Scaffold

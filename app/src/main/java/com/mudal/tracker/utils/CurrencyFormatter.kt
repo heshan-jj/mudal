@@ -120,9 +120,11 @@ object CurrencyFormatter {
                 }
             }
 
-            // Show decimals only if they exist
-            formatter.minimumFractionDigits = 0
-            formatter.maximumFractionDigits = if (currencyCode in THREE_DECIMAL_CURRENCIES) 3 else 2
+            // Show consistent decimals when fractional part is non-zero (e.g. .50 instead of .5)
+            val maxDecimals = if (currencyCode in THREE_DECIMAL_CURRENCIES) 3 else 2
+            val hasFraction = amount.stripTrailingZeros().scale() > 0
+            formatter.minimumFractionDigits = if (hasFraction) maxDecimals else 0
+            formatter.maximumFractionDigits = maxDecimals
             formatter.format(amount)
         } catch (e: Exception) {
             // Fallback to symbol + amount
@@ -201,8 +203,10 @@ object CurrencyFormatter {
      */
     private fun formatAmount(amount: BigDecimal, currencyCode: String? = null): String {
         val formatter = NumberFormat.getNumberInstance(groupingLocale(currencyCode))
-        formatter.minimumFractionDigits = 0
-        formatter.maximumFractionDigits = if (currencyCode != null && currencyCode in THREE_DECIMAL_CURRENCIES) 3 else 2
+        val maxDecimals = if (currencyCode != null && currencyCode in THREE_DECIMAL_CURRENCIES) 3 else 2
+        val hasFraction = amount.stripTrailingZeros().scale() > 0
+        formatter.minimumFractionDigits = if (hasFraction) maxDecimals else 0
+        formatter.maximumFractionDigits = maxDecimals
         return formatter.format(amount)
     }
 

@@ -33,6 +33,7 @@ import com.mudal.tracker.data.database.entity.TransactionEntity
 import com.mudal.tracker.data.database.entity.TransactionType
 import com.mudal.tracker.ui.components.CustomTitleTopAppBar
 import com.mudal.tracker.ui.components.cards.MudalCardV2
+import com.mudal.tracker.ui.components.cards.SectionHeaderV2
 import com.mudal.tracker.ui.effects.overScrollVertical
 import com.mudal.tracker.ui.effects.rememberOverscrollFlingBehavior
 import com.mudal.tracker.ui.theme.*
@@ -157,7 +158,7 @@ fun LoanDetailScreen(
                 start = Dimensions.Padding.content,
                 end = Dimensions.Padding.content,
                 top = Dimensions.Padding.content + paddingValues.calculateTopPadding(),
-                bottom = paddingValues.calculateBottomPadding() + 80.dp
+                bottom = paddingValues.calculateBottomPadding() + Dimensions.Component.fabScrollClearance
             ),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
             flingBehavior = rememberOverscrollFlingBehavior { lazyListState }
@@ -176,7 +177,7 @@ fun LoanDetailScreen(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(48.dp)
+                                    .size(Dimensions.Icon.avatarLarge)
                                     .clip(CircleShape)
                                     .background(directionColor.copy(alpha = 0.15f)),
                                 contentAlignment = Alignment.Center
@@ -205,8 +206,7 @@ fun LoanDetailScreen(
                         // Amount
                         Text(
                             text = CurrencyFormatter.formatCurrency(loan.remainingAmount, loan.currency),
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold,
+                            style = MudalText.amountLarge,
                             color = if (loan.status == LoanStatus.SETTLED)
                                 MaterialTheme.colorScheme.onSurfaceVariant else directionColor
                         )
@@ -253,10 +253,9 @@ fun LoanDetailScreen(
             // Transaction history
             if (uiState.linkedTransactions.isNotEmpty()) {
                 item {
-                    Text(
-                        stringResource(R.string.loan_detail_history),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    SectionHeaderV2(
+                        title = stringResource(R.string.loan_detail_history),
+                        topSpacing = Spacing.none
                     )
                 }
 

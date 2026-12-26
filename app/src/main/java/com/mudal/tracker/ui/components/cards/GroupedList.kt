@@ -196,7 +196,7 @@ fun RowScope.RowLabels(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    titleMaxLines: Int = 1,
+    titleMaxLines: Int = 2,
     subtitleMaxLines: Int = 2
 ) {
     Column(

@@ -147,7 +147,7 @@ fun ListItemCardV2(
                         text = subtitle,
                         style = MudalText.metadata,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }

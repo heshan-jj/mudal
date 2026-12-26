@@ -77,7 +77,7 @@ fun AddAccountScreen(
                 .imePadding()
                 .overScrollVertical()
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(Spacing.md)
+            verticalArrangement = Arrangement.spacedBy(Spacing.smd)
         ) {
             // Info Card
             MudalCardV2(
@@ -133,9 +133,6 @@ fun AddAccountScreen(
             }
             
             val acctFullShape = RoundedCornerShape(16.dp)
-            val acctTopShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
-            val acctMiddleShape = RoundedCornerShape(4.dp)
-            val acctBottomShape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 16.dp, bottomEnd = 16.dp)
             val acctColors = TextFieldDefaults.colors(
                 focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -238,73 +235,67 @@ fun AddAccountScreen(
                 }
             }
 
-            // Account Name + Last 4 + Balance (connected group)
-            Column(
+            TextField(
+                value = formState.bankName,
+                onValueChange = viewModel::updateBankName,
+                label = { Text(stringResource(R.string.add_account_name_label), fontWeight = FontWeight.SemiBold) },
+                leadingIcon = { Icon(Icons.Default.Business, contentDescription = null) },
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(1.5.dp)
-            ) {
-                TextField(
-                    value = formState.bankName,
-                    onValueChange = viewModel::updateBankName,
-                    label = { Text(stringResource(R.string.add_account_name_label), fontWeight = FontWeight.SemiBold) },
-                    leadingIcon = { Icon(Icons.Default.Business, contentDescription = null) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                    shape = acctTopShape,
-                    colors = acctColors
-                )
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                shape = acctFullShape,
+                colors = acctColors
+            )
 
-                TextField(
-                    value = formState.accountLast4,
-                    onValueChange = viewModel::updateAccountLast4,
-                    label = {
-                        Text(
-                            if (formState.accountType == AccountType.CASH) stringResource(R.string.add_account_identifier_label) else stringResource(R.string.add_account_last4_label),
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    },
-                    leadingIcon = { Icon(Icons.Default.Tag, contentDescription = null) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    shape = if (formState.accountType == AccountType.CREDIT) acctMiddleShape else acctBottomShape,
-                    colors = acctColors
-                )
+            TextField(
+                value = formState.accountLast4,
+                onValueChange = viewModel::updateAccountLast4,
+                label = {
+                    Text(
+                        if (formState.accountType == AccountType.CASH) stringResource(R.string.add_account_identifier_label) else stringResource(R.string.add_account_last4_label),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                },
+                leadingIcon = { Icon(Icons.Default.Tag, contentDescription = null) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                shape = acctFullShape,
+                colors = acctColors
+            )
 
+            TextField(
+                value = formState.balance,
+                onValueChange = viewModel::updateBalance,
+                label = {
+                    Text(
+                        if (formState.accountType == AccountType.LOAN) stringResource(R.string.manage_accounts_outstanding_balance)
+                        else stringResource(R.string.add_account_balance_label),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                },
+                leadingIcon = { Icon(Icons.Default.Payments, contentDescription = null) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                shape = acctFullShape,
+                colors = acctColors
+            )
+
+            // Credit Limit (only for credit cards)
+            if (formState.accountType == AccountType.CREDIT) {
                 TextField(
-                    value = formState.balance,
-                    onValueChange = viewModel::updateBalance,
-                    label = {
-                        Text(
-                            if (formState.accountType == AccountType.LOAN) stringResource(R.string.manage_accounts_outstanding_balance)
-                            else stringResource(R.string.add_account_balance_label),
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    },
-                    leadingIcon = { Icon(Icons.Default.Payments, contentDescription = null) },
+                    value = formState.creditLimit,
+                    onValueChange = viewModel::updateCreditLimit,
+                    label = { Text(stringResource(R.string.add_account_credit_limit_label), fontWeight = FontWeight.SemiBold) },
+                    leadingIcon = { Icon(Icons.Default.CreditScore, contentDescription = null) },
+                    supportingText = { Text(stringResource(R.string.add_account_credit_limit_hint)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    shape = if (formState.accountType == AccountType.CREDIT) acctMiddleShape else acctFullShape,
+                    shape = acctFullShape,
                     colors = acctColors
                 )
-
-                // Credit Limit (only for credit cards)
-                if (formState.accountType == AccountType.CREDIT) {
-                    TextField(
-                        value = formState.creditLimit,
-                        onValueChange = viewModel::updateCreditLimit,
-                        label = { Text(stringResource(R.string.add_account_credit_limit_label), fontWeight = FontWeight.SemiBold) },
-                        leadingIcon = { Icon(Icons.Default.CreditScore, contentDescription = null) },
-                        supportingText = { Text(stringResource(R.string.add_account_credit_limit_hint)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        shape = acctBottomShape,
-                        colors = acctColors
-                    )
-                }
             }
 
             // Save Button

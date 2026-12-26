@@ -1,27 +1,37 @@
 package com.mudal.tracker.ui.screens.settings.webhooks
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Webhook
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mudal.tracker.data.database.entity.*
 import com.mudal.tracker.data.webhook.WebhookHeader
-import com.mudal.tracker.ui.components.MudalScaffold
+import com.mudal.tracker.ui.components.CustomTitleTopAppBar
+import com.mudal.tracker.ui.components.MudalEmptyState
+import com.mudal.tracker.ui.components.cards.MudalCardV2
+import com.mudal.tracker.ui.theme.Dimensions
 import com.mudal.tracker.ui.theme.Spacing
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WebhooksScreen(onNavigateBack: () -> Unit, viewModel: WebhooksViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -41,14 +51,42 @@ fun WebhooksScreen(onNavigateBack: () -> Unit, viewModel: WebhooksViewModel = hi
         state.historyId != null -> "Delivery history"
         else -> "Webhooks"
     }
-    MudalScaffold(title = title, navigationIcon = {
-        IconButton(onClick = back) { Icon(Icons.Default.ArrowBack, "Back") }
-    }) { padding ->
+    val scrollBehaviorSmall = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehaviorLarge = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val hazeState = remember { HazeState() }
+
+    Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehaviorLarge.nestedScrollConnection),
+        containerColor = Color.Transparent,
+        topBar = {
+            CustomTitleTopAppBar(
+                scrollBehaviorSmall = scrollBehaviorSmall,
+                scrollBehaviorLarge = scrollBehaviorLarge,
+                title = title,
+                hasBackButton = true,
+                navigationContent = {
+                    IconButton(onClick = back) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                hazeState = hazeState
+            )
+        }
+    ) { padding ->
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize().padding(padding).imePadding().padding(horizontal = Spacing.md),
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(hazeState)
+                .background(MaterialTheme.colorScheme.background)
+                .imePadding(),
             verticalArrangement = Arrangement.spacedBy(Spacing.smd),
-            contentPadding = PaddingValues(vertical = Spacing.md)
+            contentPadding = PaddingValues(
+                start = Dimensions.Padding.content,
+                end = Dimensions.Padding.content,
+                top = Dimensions.Padding.content + padding.calculateTopPadding(),
+                bottom = padding.calculateBottomPadding() + Spacing.Layout.scrollBottomPadding
+            )
         ) {
             if (state.editor == null) {
                 state.message?.let { message -> item { Text(message, style = MaterialTheme.typography.bodyMedium) } }
@@ -85,23 +123,58 @@ fun WebhooksScreen(onNavigateBack: () -> Unit, viewModel: WebhooksViewModel = hi
                 }
                 else -> {
                     item {
-                        Text("Webhooks send your selected financial data outside this device to an endpoint you choose. Only enable endpoints you trust. Use HTTPS to protect data and credentials.")
+                        MudalCardV2(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                "Webhooks send your selected financial data outside this device to an endpoint you choose. Only enable endpoints you trust. Use HTTPS to protect data and credentials.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                     item { Button(onClick = viewModel::newProfile, modifier = Modifier.fillMaxWidth()) { Text("Add webhook") } }
                     item {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            OutlinedTextField(state.interval, viewModel::setInterval, Modifier.weight(1f),
-                                label = { Text("Sync interval in hours") }, singleLine = true,
-                                supportingText = { Text("1–24 hours. Android may delay background delivery.") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                            TextButton(onClick = viewModel::saveInterval, enabled = !state.busy) { Text("Apply") }
+                        MudalCardV2(modifier = Modifier.fillMaxWidth()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                                ) {
+                                    OutlinedTextField(
+                                        value = state.interval,
+                                        onValueChange = viewModel::setInterval,
+                                        modifier = Modifier.weight(1f),
+                                        label = { Text("Sync interval in hours") },
+                                        singleLine = true,
+                                        shape = MaterialTheme.shapes.large,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                                    )
+                                    FilledTonalButton(onClick = viewModel::saveInterval, enabled = !state.busy) {
+                                        Text("Apply")
+                                    }
+                                }
+                                Text(
+                                    "1–24 hours. Android may delay background delivery.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                     item {
                         OutlinedButton(onClick = { viewModel.syncNow() }, enabled = !state.busy && state.profiles.any { it.enabled },
                             modifier = Modifier.fillMaxWidth()) { Text("Sync enabled webhooks now") }
                     }
-                    if (state.profiles.isEmpty()) item { Text("No webhooks saved") }
+                    if (state.profiles.isEmpty()) {
+                        item {
+                            MudalEmptyState(
+                                icon = Icons.Default.Webhook,
+                                headline = "No webhooks saved",
+                                description = "Add a webhook endpoint to sync your transactions and balances on a schedule.",
+                                actionLabel = "Add webhook",
+                                onAction = viewModel::newProfile
+                            )
+                        }
+                    }
                     items(state.profiles, key = { it.id }) { profile ->
                         WebhookProfileCard(profile, !state.busy,
                             onEdit = { viewModel.edit(profile) },
@@ -130,8 +203,8 @@ private fun WebhookProfileCard(
     onEnabled: (Boolean) -> Unit, onTest: () -> Unit, onSync: () -> Unit,
     onHistory: () -> Unit, onDelete: () -> Unit
 ) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    MudalCardV2(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(profile.name, style = MaterialTheme.typography.titleMedium)

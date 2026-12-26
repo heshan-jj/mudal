@@ -25,6 +25,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mudal.tracker.ui.components.MudalScaffold
+import com.mudal.tracker.ui.components.cards.MudalCardV2
+import com.mudal.tracker.ui.theme.Dimensions
 import com.mudal.tracker.ui.theme.Spacing
 import com.mudal.tracker.ui.viewmodel.PermissionViewModel
 
@@ -96,7 +99,7 @@ fun PermissionScreen(
             Icon(
                 imageVector = Icons.Filled.MailOutline,
                 contentDescription = null,
-                modifier = Modifier.size(120.dp),
+                modifier = Modifier.size(Dimensions.Icon.extraLarge),
                 tint = MaterialTheme.colorScheme.primary
             )
 
@@ -119,15 +122,13 @@ fun PermissionScreen(
 
             Spacer(modifier = Modifier.height(Spacing.lg))
 
-            Card(
+            MudalCardV2(
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer
                 ),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(
-                    modifier = Modifier.padding(Spacing.md)
-                ) {
+                Column {
                     Text(
                         text = stringResource(R.string.permission_privacy_title),
                         style = MaterialTheme.typography.titleSmall,
@@ -144,13 +145,10 @@ fun PermissionScreen(
 
             Spacer(modifier = Modifier.height(Spacing.lg))
 
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                ),
+            MudalCardV2(
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(Spacing.md)) {
+                Column {
                     Text(
                         text = stringResource(R.string.permission_notification_title),
                         style = MaterialTheme.typography.titleSmall
@@ -169,7 +167,7 @@ fun PermissionScreen(
                             label = { Text(stringResource(R.string.permission_notification_enabled)) }
                         )
                     } else {
-                        Button(
+                        OutlinedButton(
                             onClick = {
                                 val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
                                 notificationAccessLauncher.launch(intent)
@@ -185,7 +183,7 @@ fun PermissionScreen(
             Spacer(modifier = Modifier.height(Spacing.xl))
 
             if (uiState.showRationale) {
-                Card(
+                MudalCardV2(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.errorContainer
                     ),
@@ -194,8 +192,7 @@ fun PermissionScreen(
                     Text(
                         text = stringResource(R.string.permission_rationale),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.padding(Spacing.md)
+                        color = MaterialTheme.colorScheme.onErrorContainer
                     )
                 }
                 Spacer(modifier = Modifier.height(Spacing.md))

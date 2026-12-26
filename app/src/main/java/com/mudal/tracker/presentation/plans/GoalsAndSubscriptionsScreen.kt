@@ -130,6 +130,7 @@ fun GoalsAndSubscriptionsScreen(
                         GoalsSection(
                             onOpenGoal = onNavigateToGoal,
                             onCreateGoal = { onNavigateToGoalEdit(-1L) },
+                            showHeader = false,
                         )
                         Spacer(Modifier.height(Dimensions.Component.bottomBarHeight + Spacing.xl))
                     }

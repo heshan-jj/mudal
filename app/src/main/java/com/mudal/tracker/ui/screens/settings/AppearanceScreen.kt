@@ -215,7 +215,7 @@ fun AppearanceScreen(
                     val showAmoled = themeUiState.isDarkTheme != false
                     val showBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                     val toggleCount = (if (showAmoled) 1 else 0) + (if (showBlur) 1 else 0)
-                    GroupedList {
+                    GroupedList(modifier = Modifier.padding(horizontal = Dimensions.Padding.content)) {
                         if (showAmoled) {
                             PreferenceSwitch(
                                 title = stringResource(R.string.appearance_amoled_title),
@@ -243,6 +243,17 @@ fun AppearanceScreen(
                                 subtitle = stringResource(R.string.appearance_blur_subtitle),
                                 checked = themeUiState.blurEffectsEnabled,
                                 onCheckedChange = { themeViewModel.updateBlurEffects(it) },
+                                leadingIcon = {
+                                    IconTile(
+                                        icon = Icons.Default.AutoAwesome,
+                                        containerColor = if (themeUiState.blurEffectsEnabled) {
+                                            MaterialTheme.colorScheme.primaryContainer
+                                        } else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        contentColor = if (themeUiState.blurEffectsEnabled) {
+                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                        } else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                },
                                 position = ListItemPosition.from(toggleCount - 1, toggleCount)
                             )
                         }
@@ -253,10 +264,10 @@ fun AppearanceScreen(
                 SectionHeaderV2(
                     title = stringResource(R.string.appearance_bottom_bar_section),
                     subtitle = stringResource(R.string.appearance_bottom_bar_subtitle),
-                    modifier = Modifier.padding(start = Dimensions.Padding.content)
+                    modifier = Modifier.padding(horizontal = Dimensions.Padding.content)
                 )
                 val hideableTabs = BottomNavItem.hideable
-                GroupedList {
+                GroupedList(modifier = Modifier.padding(horizontal = Dimensions.Padding.content)) {
                     hideableTabs.forEachIndexed { index, tab ->
                         val shown = tab.route !in themeUiState.hiddenNavTabs
                         PreferenceSwitch(

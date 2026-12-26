@@ -59,6 +59,7 @@ import com.mudal.tracker.R
 import com.mudal.tracker.data.repository.GoalProgress
 import com.mudal.tracker.data.repository.GoalStatus
 
+import com.mudal.tracker.ui.components.MudalEmptyState
 import com.mudal.tracker.ui.components.cards.GroupedList
 import com.mudal.tracker.ui.components.cards.GroupedRow
 import com.mudal.tracker.ui.components.cards.ListItemPosition
@@ -296,6 +297,7 @@ fun GoalsSection(
     onCreateGoal: () -> Unit,
     modifier: Modifier = Modifier,
     createOnOpen: Boolean = false,
+    showHeader: Boolean = true,
     viewModel: GoalsViewModel = hiltViewModel(),
 ) {
     val goals by viewModel.activeGoals.collectAsStateWithLifecycle()
@@ -310,19 +312,21 @@ fun GoalsSection(
     }
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.Layout.headerToContent)) {
-        SectionHeaderV2(
-            title = stringResource(R.string.goals_section_title),
-            topSpacing = Spacing.none,
-            action = if (active.isNotEmpty()) {
-                {
-                    TextButton(onClick = create) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(Dimensions.Icon.small))
-                        Spacer(Modifier.width(Spacing.xs))
-                        Text(stringResource(R.string.goals_new))
+        if (showHeader || active.isNotEmpty()) {
+            SectionHeaderV2(
+                title = if (showHeader) stringResource(R.string.goals_section_title) else "",
+                topSpacing = Spacing.none,
+                action = if (active.isNotEmpty()) {
+                    {
+                        TextButton(onClick = create) {
+                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(Dimensions.Icon.small))
+                            Spacer(Modifier.width(Spacing.xs))
+                            Text(stringResource(R.string.goals_new))
+                        }
                     }
-                }
-            } else null,
-        )
+                } else null,
+            )
+        }
         if (active.isEmpty()) {
             GoalsEmptyCard(onCreate = create)
         } else {
@@ -390,28 +394,11 @@ fun GoalsSection(
 
 @Composable
 private fun GoalsEmptyCard(onCreate: () -> Unit) {
-    MudalCardV2(modifier = Modifier.fillMaxWidth(), contentPadding = Dimensions.Padding.card) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Box(
-                Modifier
-                    .size(Dimensions.Icon.avatarLarge)
-                    .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Default.Savings, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
-                Text(stringResource(R.string.goals_empty_title), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    stringResource(R.string.goals_empty_body),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        Spacer(Modifier.size(Spacing.md))
-        Button(onClick = onCreate, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.goals_empty_action))
-        }
-    }
+    MudalEmptyState(
+        icon = Icons.Default.Savings,
+        headline = stringResource(R.string.goals_empty_title),
+        description = stringResource(R.string.goals_empty_body),
+        actionLabel = stringResource(R.string.goals_empty_action),
+        onAction = onCreate,
+    )
 }

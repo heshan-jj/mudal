@@ -8,6 +8,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.FlowRow
@@ -182,21 +183,27 @@ fun TransactionTabContent(
         ) {
             // ── Amount ──
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                 verticalAlignment = Alignment.Top
             ) {
                 ExposedDropdownMenuBox(
                     expanded = showCurrencyMenu,
                     onExpandedChange = { showCurrencyMenu = it },
-                    modifier = Modifier.width(130.dp)
+                    modifier = Modifier
+                        .width(130.dp)
+                        .fillMaxHeight()
                 ) {
                     TextField(
                         value = "${CurrencyFormatter.getCurrencySymbol(uiState.currency)} ${uiState.currency}",
                         onValueChange = {},
                         readOnly = true,
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showCurrencyMenu) },
-                        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable),
                         singleLine = true,
                         shape = fullShape,
                         colors = filledFieldColors()
@@ -225,7 +232,9 @@ fun TransactionTabContent(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     isError = uiState.amountError != null,
                     supportingText = uiState.amountError?.let { { Text(it.asString()) } },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
                     singleLine = true,
                     shape = fullShape,
                     colors = filledFieldColors()
@@ -275,10 +284,11 @@ fun TransactionTabContent(
             )
 
             // ── Transaction Type chips ──
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {
                 TransactionType.values().forEach { type ->
                     FilterChip(
@@ -643,7 +653,7 @@ fun TransactionTabContent(
             )
 
             // Bottom padding for save button overlay
-            Spacer(modifier = Modifier.height(72.dp))
+            Spacer(modifier = Modifier.height(72.dp + Spacing.md))
         }
 
         // ── Sticky Save Button ──
@@ -668,6 +678,7 @@ fun TransactionTabContent(
                 modifier = Modifier
                     .navigationBarsPadding()
                     .padding(horizontal = Dimensions.Padding.content)
+                    .padding(top = Spacing.md)
                     .fillMaxWidth()
                     .height(56.dp)
             ) {
